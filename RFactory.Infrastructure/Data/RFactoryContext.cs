@@ -178,6 +178,22 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<ProductUnit> ProductUnits { get; set; }
 
+    public virtual DbSet<ProductionPlan> ProductionPlans { get; set; }
+
+    public virtual DbSet<ProductionPlanCalculation> ProductionPlanCalculations { get; set; }
+
+    public virtual DbSet<ProductionPlanDemand> ProductionPlanDemands { get; set; }
+
+    public virtual DbSet<ProductionPlanDetail> ProductionPlanDetails { get; set; }
+
+    public virtual DbSet<ProductionPlanFgBalance> ProductionPlanFgBalances { get; set; }
+
+    public virtual DbSet<ProductionPlanMaterial> ProductionPlanMaterials { get; set; }
+
+    public virtual DbSet<ProductionPlanMaterialBalance> ProductionPlanMaterialBalances { get; set; }
+
+    public virtual DbSet<ProductionPlanMaterialSource> ProductionPlanMaterialSources { get; set; }
+
     public virtual DbSet<ProductionRequest> ProductionRequests { get; set; }
 
     public virtual DbSet<ProductionRequestItem> ProductionRequestItems { get; set; }
@@ -3237,6 +3253,437 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("datetime");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlan>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan", tb => tb.HasComment("Production plan master"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.FactoryId, "IX_ProductionPlan_FactoryId");
+
+            entity.HasIndex(e => e.PlanDate, "IX_ProductionPlan_PlanDate");
+
+            entity.HasIndex(e => e.Priority, "IX_ProductionPlan_Priority");
+
+            entity.HasIndex(e => e.Status, "IX_ProductionPlan_Status");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Description)
+                .HasComment("Production plan description")
+                .HasColumnType("text");
+            entity.Property(e => e.EndDate)
+                .HasComment("Planned production end date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.FactoryId).HasComment("Factory ID");
+            entity.Property(e => e.Fgstatus)
+                .HasComment("Finished goods status: 1-NotChecked, 2-Available, 3-PartiallyAvailable, 4-Unavailable")
+                .HasColumnName("FGStatus");
+            entity.Property(e => e.MaterialStatus).HasComment("Material status: 1-NotCalculated, 2-Insufficient, 3-PartiallyAvailable, 4-Available, 5-Reserved, 6-PartiallyIssued, 7-FullyIssued");
+            entity.Property(e => e.PlanDate)
+                .HasComment("Production plan creation date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.PlanName)
+                .IsRequired()
+                .HasMaxLength(255)
+                .HasComment("Production plan name");
+            entity.Property(e => e.PlanNo)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasComment("Production plan number");
+            entity.Property(e => e.PlanType).HasComment("Plan type: 1-MTO, 2-MTS, 3-MIXED, 4-INTERNAL");
+            entity.Property(e => e.Priority).HasComment("Priority: 1-Urgent, 2-High, 3-Normal, 4-Low");
+            entity.Property(e => e.Remark)
+                .HasComment("Production plan note")
+                .HasColumnType("text");
+            entity.Property(e => e.StartDate)
+                .HasComment("Planned production start date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Status).HasComment("Status: 1-Draft, 2-Calculating, 3-Calculated, 4-PendingApproval, 5-Approved, 6-InProgress, 7-PartiallyCompleted, 8-Completed, 9-Cancelled");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlanCalculation>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_calculation", tb => tb.HasComment("Production plan calculation history"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.Status, "IX_ProductionPlanCalculation_Status");
+
+            entity.HasIndex(e => new { e.ProductionPlanId, e.CalculationNo }, "UK_ProductionPlanCalculation_Plan_No").IsUnique();
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.BomversionInfo)
+                .HasComment("BOM version snapshot used in this calculation. Stores product ID, BOM ID and BOM version ID")
+                .HasColumnType("text")
+                .HasColumnName("BOMVersionInfo");
+            entity.Property(e => e.CalculationDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasComment("Calculation execution date and time")
+                .HasColumnType("datetime");
+            entity.Property(e => e.CalculationNo)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasComment("Calculation sequence number. Formula: Previous CalculationNo + 1");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.InventorySnapshotDate)
+                .HasComment("Inventory snapshot date and time used for stock calculation")
+                .HasColumnType("datetime");
+            entity.Property(e => e.ProductionPlanId).HasComment("Production plan ID");
+            entity.Property(e => e.Remark)
+                .HasComment("Calculation note or error description")
+                .HasColumnType("text");
+            entity.Property(e => e.Status).HasComment("Status: 1-Processing, 2-Completed, 3-Failed, 4-Superseded");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlanDemand>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_demand", tb => tb.HasComment("Production plan demand source allocations"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionPlanDetailId, "IX_ProductionPlanDemand_PlanDetailId");
+
+            entity.HasIndex(e => new { e.DemandSourceType, e.DemandSourceId, e.DemandSourceDetailId }, "IX_ProductionPlanDemand_Source");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.AllocatedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Quantity allocated to this production plan. Must not exceed unallocated source demand");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.DemandNo)
+                .HasMaxLength(50)
+                .HasComment("Source document number or internal demand reference");
+            entity.Property(e => e.DemandQty)
+                .HasPrecision(18, 6)
+                .HasComment("Original demand quantity represented by this allocation");
+            entity.Property(e => e.DemandSourceDetailId).HasComment("Source document detail ID");
+            entity.Property(e => e.DemandSourceId).HasComment("Source document ID. Example: ProductionRequestId or SalesOrderId");
+            entity.Property(e => e.DemandSourceType).HasComment("Demand source type: 1-ProductionRequest, 2-SalesOrder, 3-MTS, 4-Internal");
+            entity.Property(e => e.ProductionPlanDetailId).HasComment("Production plan detail ID");
+            entity.Property(e => e.Remark)
+                .HasComment("Demand allocation note")
+                .HasColumnType("text");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlanDetail>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_detail", tb => tb.HasComment("Production plan product details"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductId, "IX_ProductionPlanDetail_ProductId");
+
+            entity.HasIndex(e => e.Status, "IX_ProductionPlanDetail_Status");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.AllocatedFgqty)
+                .HasPrecision(18, 6)
+                .HasComment("Finished goods quantity allocated to this plan")
+                .HasColumnName("AllocatedFGQty");
+            entity.Property(e => e.AvailableQty)
+                .HasPrecision(18, 6)
+                .HasComment("Available stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty");
+            entity.Property(e => e.BlockedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total blocked or unavailable stock quantity");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.EndDate)
+                .HasComment("Planned production completion date for this product")
+                .HasColumnType("datetime");
+            entity.Property(e => e.GrossDemandQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total demand quantity. Formula: SUM(AllocatedQty) from production_plan_demand");
+            entity.Property(e => e.OnHandQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total physical stock quantity at calculation time");
+            entity.Property(e => e.PlannedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Net production quantity. Formula: MAX(0, GrossDemandQty - AllocatedFGQty)");
+            entity.Property(e => e.ProducedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total actual produced quantity from production orders");
+            entity.Property(e => e.ProductId).HasComment("Finished product ID");
+            entity.Property(e => e.ProductionPlanId).HasComment("Production plan ID");
+            entity.Property(e => e.ReleasedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total quantity released to production orders");
+            entity.Property(e => e.RemainingQty)
+                .HasPrecision(18, 6)
+                .HasComment("Remaining quantity to release. Formula: PlannedQty - ReleasedQty");
+            entity.Property(e => e.Remark)
+                .HasComment("Production plan detail note")
+                .HasColumnType("text");
+            entity.Property(e => e.ReservedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total reserved stock quantity at calculation time");
+            entity.Property(e => e.StartDate)
+                .HasComment("Planned production start date for this product")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Status).HasComment("Status: 1-Pending, 2-Ready, 3-PartiallyReleased, 4-FullyReleased, 5-InProgress, 6-PartiallyCompleted, 7-Completed, 8-Cancelled");
+            entity.Property(e => e.UnitId).HasComment("Product unit ID");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlanFgBalance>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_fg_balance", tb => tb.HasComment("Production plan finished goods inventory balance"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionPlanCalculationId, "IX_ProductionPlanFGBalance_CalculationId");
+
+            entity.HasIndex(e => e.ProductionPlanDetailId, "IX_ProductionPlanFGBalance_PlanDetailId");
+
+            entity.HasIndex(e => new { e.WarehouseId, e.ProductId }, "IX_ProductionPlanFGBalance_Warehouse_Product");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.AllocatedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Finished goods quantity allocated from this warehouse to the production plan");
+            entity.Property(e => e.AvailableQty)
+                .HasPrecision(18, 6)
+                .HasComment("Available stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty");
+            entity.Property(e => e.BlockedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Blocked, quarantined or unavailable stock quantity");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.OnHandQty)
+                .HasPrecision(18, 6)
+                .HasComment("Physical stock quantity in warehouse at calculation time");
+            entity.Property(e => e.ProductId).HasComment("Finished product ID");
+            entity.Property(e => e.ProductionPlanCalculationId).HasComment("Calculation history ID");
+            entity.Property(e => e.ProductionPlanDetailId).HasComment("Production plan detail ID");
+            entity.Property(e => e.ReservedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Stock quantity already reserved for other demands");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+            entity.Property(e => e.WarehouseId).HasComment("Warehouse ID within the production plan factory");
+        });
+
+        modelBuilder.Entity<ProductionPlanMaterial>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_material", tb => tb.HasComment("Production plan material requirements"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionPlanCalculationId, "IX_ProductionPlanMaterial_CalculationId");
+
+            entity.HasIndex(e => e.ProductId, "IX_ProductionPlanMaterial_ProductId");
+
+            entity.HasIndex(e => e.Status, "IX_ProductionPlanMaterial_Status");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.AvailableQty)
+                .HasPrecision(18, 6)
+                .HasComment("Available material stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty");
+            entity.Property(e => e.BlockedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Blocked or unavailable material stock quantity");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.IncomingQty)
+                .HasPrecision(18, 6)
+                .HasComment("Expected incoming material quantity from valid open purchase orders or transfer orders. Not included in physical stock");
+            entity.Property(e => e.OnHandQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total physical material stock quantity at calculation time");
+            entity.Property(e => e.ProductId).HasComment("Material or purchased component product ID");
+            entity.Property(e => e.ProductionPlanCalculationId).HasComment("Calculation history ID");
+            entity.Property(e => e.ProductionPlanId).HasComment("Production plan ID");
+            entity.Property(e => e.Remark)
+                .HasComment("Material requirement note")
+                .HasColumnType("text");
+            entity.Property(e => e.RequiredQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total material requirement from multi-level BOM explosion. Formula: SUM(RequiredQty) from production_plan_material_source");
+            entity.Property(e => e.ReservedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Total stock quantity already reserved for other demands at calculation time");
+            entity.Property(e => e.ShortageQty)
+                .HasPrecision(18, 6)
+                .HasComment("Material shortage quantity. Formula: MAX(0, RequiredQty - AvailableQty - IncomingQty)");
+            entity.Property(e => e.Status).HasComment("Status: 1-NotChecked, 2-Insufficient, 3-PartiallyAvailable, 4-Available, 5-Reserved, 6-PartiallyIssued, 7-FullyIssued");
+            entity.Property(e => e.UnitId).HasComment("Standard material unit ID used for quantity calculation");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlanMaterialBalance>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_material_balance", tb => tb.HasComment("Production plan material inventory balance"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionPlanCalculationId, "IX_ProductionPlanMaterialBalance_CalculationId");
+
+            entity.HasIndex(e => e.ProductionPlanMaterialId, "IX_ProductionPlanMaterialBalance_MaterialId");
+
+            entity.HasIndex(e => new { e.WarehouseId, e.ProductId }, "IX_ProductionPlanMaterialBalance_Warehouse_Product");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.AllocatedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Material quantity allocated from this warehouse to the production plan");
+            entity.Property(e => e.AvailableQty)
+                .HasPrecision(18, 6)
+                .HasComment("Available material stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty");
+            entity.Property(e => e.BlockedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Blocked or unavailable material stock quantity");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.IncomingQty)
+                .HasPrecision(18, 6)
+                .HasComment("Expected incoming material quantity allocated or expected from this warehouse supply source");
+            entity.Property(e => e.OnHandQty)
+                .HasPrecision(18, 6)
+                .HasComment("Physical material stock quantity in warehouse at calculation time");
+            entity.Property(e => e.ProductId).HasComment("Material product ID");
+            entity.Property(e => e.ProductionPlanCalculationId).HasComment("Calculation history ID");
+            entity.Property(e => e.ProductionPlanMaterialId).HasComment("Production plan material requirement ID");
+            entity.Property(e => e.ReservedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Material stock quantity already reserved for other demands");
+            entity.Property(e => e.ShortageQty)
+                .HasPrecision(18, 6)
+                .HasComment("Remaining shortage quantity after allocation. Formula: MAX(0, WarehouseRequiredQty - AllocatedQty - IncomingQty)");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+            entity.Property(e => e.WarehouseId).HasComment("Warehouse ID within the production plan factory");
+        });
+
+        modelBuilder.Entity<ProductionPlanMaterialSource>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_plan_material_source", tb => tb.HasComment("Production plan multi-level BOM explosion sources"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.BomdetailId, "IX_ProductionPlanMaterialSource_BOMDetailId");
+
+            entity.HasIndex(e => e.ProductionPlanMaterialId, "IX_ProductionPlanMaterialSource_MaterialId");
+
+            entity.HasIndex(e => e.ParentSourceId, "IX_ProductionPlanMaterialSource_ParentSourceId");
+
+            entity.HasIndex(e => e.ProductionPlanDetailId, "IX_ProductionPlanMaterialSource_PlanDetailId");
+
+            entity.HasIndex(e => e.ProductId, "IX_ProductionPlanMaterialSource_ProductId");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.BomdetailId)
+                .HasComment("Bill of Materials detail ID")
+                .HasColumnName("BOMDetailId");
+            entity.Property(e => e.Bomid)
+                .HasComment("Bill of Materials ID")
+                .HasColumnName("BOMId");
+            entity.Property(e => e.Bomversion)
+                .HasMaxLength(1000)
+                .HasComment("Bill of Materials version used for calculation")
+                .HasColumnName("BOMVersion");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Level)
+                .HasDefaultValueSql("'1'")
+                .HasComment("BOM explosion level: 1-First level, 2-Second level, etc.");
+            entity.Property(e => e.ParentProductId).HasComment("Parent product or semi-finished product ID in BOM");
+            entity.Property(e => e.ParentSourceId).HasComment("Parent BOM explosion source ID. NULL means the first BOM level");
+            entity.Property(e => e.Path)
+                .HasMaxLength(1000)
+                .HasComment("BOM explosion path. Example: SP-A/BTP-A/NVL-01");
+            entity.Property(e => e.ProductId).HasComment("Component material or semi-finished product ID");
+            entity.Property(e => e.ProductionPlanDetailId).HasComment("Root production plan detail ID");
+            entity.Property(e => e.ProductionPlanMaterialId).HasComment("Aggregated production plan material ID");
+            entity.Property(e => e.QtyPer)
+                .HasPrecision(18, 6)
+                .HasComment("Component quantity required per parent product according to BOM");
+            entity.Property(e => e.RequiredQty)
+                .HasPrecision(18, 6)
+                .HasComment("Calculated component requirement. Formula: ParentRequiredQty * QtyPer * (1 + ScrapRate), after unit conversion");
+            entity.Property(e => e.ScrapRate)
+                .HasPrecision(9, 6)
+                .HasComment("Scrap rate as decimal ratio. Example: 0.020000 means 2 percent");
+            entity.Property(e => e.UnitId).HasComment("Component unit ID");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });

@@ -347,6 +347,38 @@
          "ObjectType": 0
       },
       {
+         "Name": "production_plan",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_calculation",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_demand",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_detail",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_fg_balance",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_balance",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_source",
+         "ObjectType": 0
+      },
+      {
          "Name": "production_request",
          "ObjectType": 0
       },

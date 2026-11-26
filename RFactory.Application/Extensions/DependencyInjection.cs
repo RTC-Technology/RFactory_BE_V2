@@ -210,6 +210,10 @@ public static class DependencyInjection
         services.AddScoped<IProductionRequestService, ProductionRequestService>();
         services.AddScoped<IProductionRequestItemService, ProductionRequestItemService>();
 
+        services.AddScoped<IProductionPlanService, ProductionPlanService>();
+        services.AddScoped<IProductionPlanDetailService, ProductionPlanDetailService>();
+        services.AddScoped<IProductionPlanDemandService, ProductionPlanDemandService>();
+
 
         return services;
     }

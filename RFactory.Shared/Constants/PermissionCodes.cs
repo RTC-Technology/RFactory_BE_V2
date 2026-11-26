@@ -845,4 +845,29 @@ public static class PermissionCodes
         public const string Delete = "production-request-item.delete";
         public const string Approve = "production-request-item.approve";
     }
+
+    public static class ProductionPlan
+    {
+        public const string View = "production-plan.view";
+        public const string Add = "production-plan.add";
+        public const string Edit = "production-plan.edit";
+        public const string Delete = "production-plan.delete";
+        public const string Approve = "production-plan.approve";
+    }
+    public static class ProductionPlanDetail
+    {
+        public const string View = "production-plan-detail.view";
+        public const string Add = "production-plan-detail.add";
+        public const string Edit = "production-plan-detail.edit";
+        public const string Delete = "production-plan-detail.delete";
+        public const string Approve = "production-plan-detail.approve";
+    }
+    public static class ProductionPlanDemand
+    {
+        public const string View = "production-plan-demand.view";
+        public const string Add = "production-plan-demand.add";
+        public const string Edit = "production-plan-demand.edit";
+        public const string Delete = "production-plan-demand.delete";
+        public const string Approve = "production-plan-demand.approve";
+    }
 }
