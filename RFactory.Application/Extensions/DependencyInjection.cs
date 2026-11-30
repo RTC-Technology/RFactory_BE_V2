@@ -214,6 +214,9 @@ public static class DependencyInjection
         services.AddScoped<IProductionPlanDetailService, ProductionPlanDetailService>();
         services.AddScoped<IProductionPlanDemandService, ProductionPlanDemandService>();
 
+        services.AddScoped<IProductionPlanCalculationService, ProductionPlanCalculationService>();
+        services.AddScoped<IProductionPlanFgBalanceService, ProductionPlanFgBalanceService>();
+
 
         return services;
     }

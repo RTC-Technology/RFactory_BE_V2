@@ -17,9 +17,14 @@ namespace RFactory.Application.Modules.Production.Mappings
             CreateMap<Entities.ProductionPlan, ProductionPlanDto>();
             CreateMap<Entities.ProductionPlanDetail, ProductionPlanDetailDto>();
             CreateMap<Entities.ProductionPlanDemand, ProductionPlanDemandDto>();
+            CreateMap<Entities.ProductionPlanCalculation, ProductionPlanCalculationDto>();
 
 
             CreateMap<ProductionPlanRequest, Entities.ProductionPlan>();
+
+            CreateMap<ProductionPlanDto, Entities.ProductionPlan>();
+            CreateMap<ProductionPlanDetailDto, Entities.ProductionPlanDetail>();
+            CreateMap<ProductionPlanCalculationDto, Entities.ProductionPlanCalculation>();
 
             CreateMap<ProductionPlanDetailRequest, Entities.ProductionPlanDetail>()
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
@@ -29,6 +34,7 @@ namespace RFactory.Application.Modules.Production.Mappings
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.ProductionPlanDetailId, opt => opt.Ignore());
 
+            CreateMap<ProductionPlanCalculationRequest, Entities.ProductionPlanCalculation>();
         }
     }
 }

@@ -3329,6 +3329,8 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
+            entity.HasIndex(e => e.CalculationGroupId, "IX_ProductionPlanCalculation_GroupId");
+
             entity.HasIndex(e => e.Status, "IX_ProductionPlanCalculation_Status");
 
             entity.HasIndex(e => new { e.ProductionPlanId, e.CalculationNo }, "UK_ProductionPlanCalculation_Plan_No").IsUnique();
@@ -3342,6 +3344,7 @@ public partial class RFactoryContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasComment("Calculation execution date and time")
                 .HasColumnType("datetime");
+            entity.Property(e => e.CalculationGroupId).HasComment("Groups calculations belonging to the same batch operation");
             entity.Property(e => e.CalculationNo)
                 .IsRequired()
                 .HasMaxLength(50)
@@ -3532,9 +3535,13 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.ProductionPlanCalculationId, "IX_ProductionPlanMaterial_CalculationId");
 
+            entity.HasIndex(e => e.CalculationGroupId, "IX_ProductionPlanMaterial_GroupId");
+
             entity.HasIndex(e => e.ProductId, "IX_ProductionPlanMaterial_ProductId");
 
             entity.HasIndex(e => e.Status, "IX_ProductionPlanMaterial_Status");
+
+            entity.HasIndex(e => new { e.CalculationGroupId, e.ProductId, e.UnitId }, "UK_ProductionPlanMaterial_Group_Product_Unit").IsUnique();
 
             entity.Property(e => e.Id).HasComment("Primary Key");
             entity.Property(e => e.AvailableQty)
@@ -3543,6 +3550,7 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.BlockedQty)
                 .HasPrecision(18, 6)
                 .HasComment("Blocked or unavailable material stock quantity");
+            entity.Property(e => e.CalculationGroupId).HasComment("Groups material requirements from multiple selected production plans");
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -3554,8 +3562,6 @@ public partial class RFactoryContext : DbContext
                 .HasPrecision(18, 6)
                 .HasComment("Total physical material stock quantity at calculation time");
             entity.Property(e => e.ProductId).HasComment("Material or purchased component product ID");
-            entity.Property(e => e.ProductionPlanCalculationId).HasComment("Calculation history ID");
-            entity.Property(e => e.ProductionPlanId).HasComment("Production plan ID");
             entity.Property(e => e.Remark)
                 .HasComment("Material requirement note")
                 .HasColumnType("text");
@@ -3592,6 +3598,8 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => new { e.WarehouseId, e.ProductId }, "IX_ProductionPlanMaterialBalance_Warehouse_Product");
 
+            entity.HasIndex(e => new { e.ProductionPlanMaterialId, e.WarehouseId }, "UK_ProductionPlanMaterialBalance_Material_Warehouse").IsUnique();
+
             entity.Property(e => e.Id).HasComment("Primary Key");
             entity.Property(e => e.AllocatedQty)
                 .HasPrecision(18, 6)
@@ -3613,7 +3621,6 @@ public partial class RFactoryContext : DbContext
                 .HasPrecision(18, 6)
                 .HasComment("Physical material stock quantity in warehouse at calculation time");
             entity.Property(e => e.ProductId).HasComment("Material product ID");
-            entity.Property(e => e.ProductionPlanCalculationId).HasComment("Calculation history ID");
             entity.Property(e => e.ProductionPlanMaterialId).HasComment("Production plan material requirement ID");
             entity.Property(e => e.ReservedQty)
                 .HasPrecision(18, 6)
@@ -3640,6 +3647,10 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.BomdetailId, "IX_ProductionPlanMaterialSource_BOMDetailId");
 
+            entity.HasIndex(e => e.Bomid, "IX_ProductionPlanMaterialSource_BOMId");
+
+            entity.HasIndex(e => e.ProductionPlanCalculationId, "IX_ProductionPlanMaterialSource_CalculationId");
+
             entity.HasIndex(e => e.ProductionPlanMaterialId, "IX_ProductionPlanMaterialSource_MaterialId");
 
             entity.HasIndex(e => e.ParentSourceId, "IX_ProductionPlanMaterialSource_ParentSourceId");
@@ -3663,10 +3674,16 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("datetime");
+            entity.Property(e => e.FixedScrapQty)
+                .HasPrecision(18, 6)
+                .HasDefaultValueSql("'0.000000'");
             entity.Property(e => e.Level)
                 .HasDefaultValueSql("'1'")
                 .HasComment("BOM explosion level: 1-First level, 2-Second level, etc.");
             entity.Property(e => e.ParentProductId).HasComment("Parent product or semi-finished product ID in BOM");
+            entity.Property(e => e.ParentRequiredQty)
+                .HasPrecision(18, 6)
+                .HasDefaultValueSql("'0.000000'");
             entity.Property(e => e.ParentSourceId).HasComment("Parent BOM explosion source ID. NULL means the first BOM level");
             entity.Property(e => e.Path)
                 .HasMaxLength(1000)
@@ -3681,7 +3698,7 @@ public partial class RFactoryContext : DbContext
                 .HasPrecision(18, 6)
                 .HasComment("Calculated component requirement. Formula: ParentRequiredQty * QtyPer * (1 + ScrapRate), after unit conversion");
             entity.Property(e => e.ScrapRate)
-                .HasPrecision(9, 6)
+                .HasPrecision(18, 6)
                 .HasComment("Scrap rate as decimal ratio. Example: 0.020000 means 2 percent");
             entity.Property(e => e.UnitId).HasComment("Component unit ID");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);

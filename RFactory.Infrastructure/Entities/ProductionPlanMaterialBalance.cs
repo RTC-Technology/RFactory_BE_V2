@@ -30,10 +30,7 @@ public partial class ProductionPlanMaterialBalance
     /// </summary>
     public ulong ProductionPlanMaterialId { get; set; }
 
-    /// <summary>
-    /// Calculation history ID
-    /// </summary>
-    public ulong ProductionPlanCalculationId { get; set; }
+    public ulong? ProductionPlanCalculationId { get; set; }
 
     /// <summary>
     /// Warehouse ID within the production plan factory

@@ -25,15 +25,9 @@ public partial class ProductionPlanMaterial
 
     public bool IsDeleted { get; set; }
 
-    /// <summary>
-    /// Production plan ID
-    /// </summary>
-    public ulong ProductionPlanId { get; set; }
+    public ulong? ProductionPlanId { get; set; }
 
-    /// <summary>
-    /// Calculation history ID
-    /// </summary>
-    public ulong ProductionPlanCalculationId { get; set; }
+    public ulong? ProductionPlanCalculationId { get; set; }
 
     /// <summary>
     /// Material or purchased component product ID
@@ -83,10 +77,15 @@ public partial class ProductionPlanMaterial
     /// <summary>
     /// Status: 1-NotChecked, 2-Insufficient, 3-PartiallyAvailable, 4-Available, 5-Reserved, 6-PartiallyIssued, 7-FullyIssued
     /// </summary>
-    public uint? Status { get; set; }
+    public int? Status { get; set; }
 
     /// <summary>
     /// Material requirement note
     /// </summary>
     public string Remark { get; set; }
+
+    /// <summary>
+    /// Groups material requirements from multiple selected production plans
+    /// </summary>
+    public ulong? CalculationGroupId { get; set; }
 }

@@ -1,4 +1,5 @@
 ﻿using RFactory.Application.Modules.Production.DTOs;
+using RFactory.Infrastructure.Entities;
 using RFactory.Shared.Results;
 using System;
 using System.Collections.Generic;
@@ -33,5 +34,62 @@ namespace RFactory.Application.Modules.Production.Services
         Task<Result<ProductionPlanDemandDto>> CreateAsync(ProductionPlanDemandRequest request, CancellationToken ct = default);
         Task<Result<ProductionPlanDemandDto>> UpdateAsync(ulong id, ProductionPlanDemandRequest request, CancellationToken ct = default);
         Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+    }
+
+
+    public interface IProductionPlanCalculationService
+    {
+        Task<List<ProductionPlanCalculationDto>> GetAllAsync(CancellationToken ct = default);
+        Task<ProductionPlanCalculationDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<ProductionPlanCalculationDto>> CreateAsync(ProductionPlanCalculationRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanCalculationDto>> UpdateAsync(ulong id, ProductionPlanCalculationRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+        Task<Result> CompleteCalculationAsync(ProductionPlanCalculation calculation, CancellationToken ct = default);
+        Task<Result> FailCalculationAsync(ProductionPlanCalculation calculation, string errorMessage, CancellationToken ct = default);
+        Task<Result> SupersedeCalculationAsync(ProductionPlanCalculation calculation, string errorMessage, CancellationToken ct = default);
+        Task<Result<ProductionPlanCalculationDto>> CalculateAsync(ProductionPlanCalculationRequest cal, CancellationToken ct = default);
+        Task<Result<List<ProductionPlanCalculationDto>>> CalculateBatchAsync(List<ProductionPlanCalculationRequest> cals, CancellationToken ct = default);
+    }
+
+    public interface IProductionPlanFgBalanceService
+    {
+        Task<List<ProductionPlanFgBalanceDto>> GetAllAsync(CancellationToken ct = default);
+        Task<ProductionPlanFgBalanceDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<ProductionPlanFgBalanceDto>> CreateAsync(ProductionPlanFgBalanceRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanFgBalanceDto>> UpdateAsync(ulong id, ProductionPlanFgBalanceRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+        Task<Result<List<ProductionPlanInventoryBalanceDto>>> GetFinishedGoodsBalanceAsync(ulong factoryId, List<ulong> productIds, CancellationToken ct = default);
+        Task<Result> CalculateAsync(ProductionPlan plan, ulong calculationId, List<ProductionPlanDetail> details, CancellationToken ct = default);
+        Task<Result> CalculateBatchAsync(List<ProductionPlanCalculationItem> calItems, List<ProductionPlanInventoryBalanceDto> inventoryBalances, CancellationToken ct = default);
+    }
+
+    public interface IProductionPlanMaterialService
+    {
+        Task<List<ProductionPlanMaterialDto>> GetAllAsync(CancellationToken ct = default);
+        Task<ProductionPlanMaterialDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialDto>> CreateAsync(ProductionPlanMaterialRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialDto>> UpdateAsync(ulong id, ProductionPlanMaterialRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+        Task<Result<bool>> CalculateBatchAsync(List<ProductionPlanCalculationItem> items, ulong calculationGroupId, CancellationToken ct = default);
+    }
+
+    public interface IProductionPlanMaterialBalanceService
+    {
+        Task<List<ProductionPlanMaterialBalanceDto>> GetAllAsync(CancellationToken ct = default);
+        Task<ProductionPlanMaterialBalanceDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialBalanceDto>> CreateAsync(ProductionPlanMaterialBalanceRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialBalanceDto>> UpdateAsync(ulong id, ProductionPlanMaterialBalanceRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+        Task<Result<bool>> AllocateBatchAsync(ulong calculationGroupId, long factoryId, CancellationToken ct = default);
+    }
+
+
+    public interface IProductionPlanBomService
+    {
+        Task<Result<List<BomExplosionNode>>> ExplodeAsync(ProductionPlanCalculationItem item, CancellationToken ct = default);
     }
 }

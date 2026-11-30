@@ -870,4 +870,12 @@ public static class PermissionCodes
         public const string Delete = "production-plan-demand.delete";
         public const string Approve = "production-plan-demand.approve";
     }
+    public static class ProductionPlanCalculation
+    {
+        public const string View = "production-plan-calculation.view";
+        public const string Add = "production-plan-calculation.add";
+        public const string Edit = "production-plan-calculation.edit";
+        public const string Delete = "production-plan-calculation.delete";
+        public const string Approve = "production-plan-calculation.approve";
+    }
 }

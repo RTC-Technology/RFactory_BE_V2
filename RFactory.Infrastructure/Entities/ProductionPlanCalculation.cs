@@ -43,7 +43,7 @@ public partial class ProductionPlanCalculation
     /// <summary>
     /// Status: 1-Processing, 2-Completed, 3-Failed, 4-Superseded
     /// </summary>
-    public uint? Status { get; set; }
+    public int? Status { get; set; }
 
     /// <summary>
     /// BOM version snapshot used in this calculation. Stores product ID, BOM ID and BOM version ID
@@ -59,4 +59,9 @@ public partial class ProductionPlanCalculation
     /// Calculation note or error description
     /// </summary>
     public string Remark { get; set; }
+
+    /// <summary>
+    /// Groups calculations belonging to the same batch operation
+    /// </summary>
+    public ulong? CalculationGroupId { get; set; }
 }

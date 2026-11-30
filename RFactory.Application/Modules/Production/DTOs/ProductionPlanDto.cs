@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -246,6 +247,286 @@ namespace RFactory.Application.Modules.Production.DTOs
         public string? Remark { get; set; }
     }
 
+    public class ProductionPlanCalculationDto
+    {
+        /// <summary>
+        /// Primary Key
+        /// </summary>
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        /// <summary>
+        /// Production plan ID
+        /// </summary>
+        public ulong ProductionPlanId { get; set; }
+
+        /// <summary>
+        /// Calculation sequence number. Formula: Previous CalculationNo + 1
+        /// </summary>
+        public string CalculationNo { get; set; }
+
+        /// <summary>
+        /// Calculation execution date and time
+        /// </summary>
+        public DateTime CalculationDate { get; set; }
+
+        /// <summary>
+        /// Status: 1-Processing, 2-Completed, 3-Failed, 4-Superseded
+        /// </summary>
+        public int? Status { get; set; }
+
+        /// <summary>
+        /// BOM version snapshot used in this calculation. Stores product ID, BOM ID and BOM version ID
+        /// </summary>
+        public string BomversionInfo { get; set; }
+
+        /// <summary>
+        /// Inventory snapshot date and time used for stock calculation
+        /// </summary>
+        public DateTime? InventorySnapshotDate { get; set; }
+
+        /// <summary>
+        /// Calculation note or error description
+        /// </summary>
+        public string Remark { get; set; }
+    }
+
+    public class ProductionPlanInventoryBalanceDto
+    {
+        public long ProductId { get; set; }
+
+        public long WarehouseId { get; set; }
+
+        public decimal OnHandQty { get; set; }
+
+        public decimal ReservedQty { get; set; }
+
+        public decimal AvailableQty { get; set; }
+    }
+
+    public class ProductionPlanFgBalanceDto
+    {
+        /// <summary>
+        /// Primary Key
+        /// </summary>
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        /// <summary>
+        /// Production plan detail ID
+        /// </summary>
+        public ulong ProductionPlanDetailId { get; set; }
+
+        /// <summary>
+        /// Calculation history ID
+        /// </summary>
+        public ulong ProductionPlanCalculationId { get; set; }
+
+        /// <summary>
+        /// Warehouse ID within the production plan factory
+        /// </summary>
+        public ulong WarehouseId { get; set; }
+
+        /// <summary>
+        /// Finished product ID
+        /// </summary>
+        public ulong ProductId { get; set; }
+
+        /// <summary>
+        /// Physical stock quantity in warehouse at calculation time
+        /// </summary>
+        public decimal OnHandQty { get; set; }
+
+        /// <summary>
+        /// Stock quantity already reserved for other demands
+        /// </summary>
+        public decimal ReservedQty { get; set; }
+
+        /// <summary>
+        /// Blocked, quarantined or unavailable stock quantity
+        /// </summary>
+        public decimal BlockedQty { get; set; }
+
+        /// <summary>
+        /// Available stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty
+        /// </summary>
+        public decimal AvailableQty { get; set; }
+
+        /// <summary>
+        /// Finished goods quantity allocated from this warehouse to the production plan
+        /// </summary>
+        public decimal AllocatedQty { get; set; }
+    }
+
+    public class ProductionPlanMaterialDto
+    {
+        /// <summary>
+        /// Primary Key
+        /// </summary>
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        public ulong? ProductionPlanId { get; set; }
+
+        public ulong? ProductionPlanCalculationId { get; set; }
+
+        /// <summary>
+        /// Material or purchased component product ID
+        /// </summary>
+        public ulong ProductId { get; set; }
+
+        /// <summary>
+        /// Standard material unit ID used for quantity calculation
+        /// </summary>
+        public ulong UnitId { get; set; }
+
+        /// <summary>
+        /// Total material requirement from multi-level BOM explosion. Formula: SUM(RequiredQty) from production_plan_material_source
+        /// </summary>
+        public decimal RequiredQty { get; set; }
+
+        /// <summary>
+        /// Total stock quantity already reserved for other demands at calculation time
+        /// </summary>
+        public decimal ReservedQty { get; set; }
+
+        /// <summary>
+        /// Total physical material stock quantity at calculation time
+        /// </summary>
+        public decimal OnHandQty { get; set; }
+
+        /// <summary>
+        /// Blocked or unavailable material stock quantity
+        /// </summary>
+        public decimal BlockedQty { get; set; }
+
+        /// <summary>
+        /// Available material stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty
+        /// </summary>
+        public decimal AvailableQty { get; set; }
+
+        /// <summary>
+        /// Expected incoming material quantity from valid open purchase orders or transfer orders. Not included in physical stock
+        /// </summary>
+        public decimal IncomingQty { get; set; }
+
+        /// <summary>
+        /// Material shortage quantity. Formula: MAX(0, RequiredQty - AvailableQty - IncomingQty)
+        /// </summary>
+        public decimal ShortageQty { get; set; }
+
+        /// <summary>
+        /// Status: 1-NotChecked, 2-Insufficient, 3-PartiallyAvailable, 4-Available, 5-Reserved, 6-PartiallyIssued, 7-FullyIssued
+        /// </summary>
+        public int? Status { get; set; }
+
+        /// <summary>
+        /// Material requirement note
+        /// </summary>
+        public string Remark { get; set; }
+
+        /// <summary>
+        /// Groups material requirements from multiple selected production plans
+        /// </summary>
+        public ulong? CalculationGroupId { get; set; }
+    }
+
+    public class ProductionPlanMaterialBalanceDto
+    {
+        /// <summary>
+        /// Primary Key
+        /// </summary>
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        /// <summary>
+        /// Production plan material requirement ID
+        /// </summary>
+        public ulong ProductionPlanMaterialId { get; set; }
+
+        public ulong? ProductionPlanCalculationId { get; set; }
+
+        /// <summary>
+        /// Warehouse ID within the production plan factory
+        /// </summary>
+        public ulong WarehouseId { get; set; }
+
+        /// <summary>
+        /// Material product ID
+        /// </summary>
+        public ulong ProductId { get; set; }
+
+        /// <summary>
+        /// Physical material stock quantity in warehouse at calculation time
+        /// </summary>
+        public decimal OnHandQty { get; set; }
+
+        /// <summary>
+        /// Material stock quantity already reserved for other demands
+        /// </summary>
+        public decimal ReservedQty { get; set; }
+
+        /// <summary>
+        /// Blocked or unavailable material stock quantity
+        /// </summary>
+        public decimal BlockedQty { get; set; }
+
+        /// <summary>
+        /// Available material stock quantity. Formula: OnHandQty - ReservedQty - BlockedQty
+        /// </summary>
+        public decimal AvailableQty { get; set; }
+
+        /// <summary>
+        /// Expected incoming material quantity allocated or expected from this warehouse supply source
+        /// </summary>
+        public decimal IncomingQty { get; set; }
+
+        /// <summary>
+        /// Material quantity allocated from this warehouse to the production plan
+        /// </summary>
+        public decimal AllocatedQty { get; set; }
+
+        /// <summary>
+        /// Remaining shortage quantity after allocation. Formula: MAX(0, WarehouseRequiredQty - AllocatedQty - IncomingQty)
+        /// </summary>
+        public decimal ShortageQty { get; set; }
+    }
     #endregion
 
     #region Request
@@ -302,6 +583,149 @@ namespace RFactory.Application.Modules.Production.DTOs
         public decimal DemandQty { get; set; }
         public decimal AllocatedQty { get; set; }
         public string? Remark { get; set; }
+    }
+
+    public class ProductionPlanCalculationRequest
+    {
+        public ulong Id { get; set; }
+        public ulong ProductionPlanId { get; set; }
+        public string? CalculationNo { get; set; }
+        public DateTime CalculationDate { get; set; }
+        public int? Status { get; set; }
+        public string? BomversionInfo { get; set; }
+        public DateTime? InventorySnapshotDate { get; set; }
+        public string? Remark { get; set; }
+    }
+
+    public partial class ProductionPlanFgBalanceRequest
+    {
+        public ulong Id { get; set; }
+        public ulong ProductionPlanDetailId { get; set; }
+        public ulong ProductionPlanCalculationId { get; set; }
+        public ulong WarehouseId { get; set; }
+        public ulong ProductId { get; set; }
+        public decimal OnHandQty { get; set; }
+        public decimal ReservedQty { get; set; }
+        public decimal BlockedQty { get; set; }
+        public decimal AvailableQty { get; set; }
+        public decimal AllocatedQty { get; set; }
+    }
+
+    public class ProductionPlanMaterialRequest
+    {
+        public ulong Id { get; set; }
+        public ulong? ProductionPlanId { get; set; }
+        public ulong? ProductionPlanCalculationId { get; set; }
+        public ulong ProductId { get; set; }
+        public ulong UnitId { get; set; }
+        public decimal RequiredQty { get; set; }
+        public decimal ReservedQty { get; set; }
+        public decimal OnHandQty { get; set; }
+        public decimal BlockedQty { get; set; }
+        public decimal AvailableQty { get; set; }
+        public decimal IncomingQty { get; set; }
+        public decimal ShortageQty { get; set; }
+        public int? Status { get; set; }
+        public string? Remark { get; set; }
+        public ulong? CalculationGroupId { get; set; }
+    }
+
+    public class ProductionPlanMaterialBalanceRequest
+    {
+        public ulong Id { get; set; }
+        public ulong ProductionPlanMaterialId { get; set; }
+        public ulong? ProductionPlanCalculationId { get; set; }
+        public ulong WarehouseId { get; set; }
+        public ulong ProductId { get; set; }
+        public decimal OnHandQty { get; set; }
+        public decimal ReservedQty { get; set; }
+        public decimal BlockedQty { get; set; }
+        public decimal AvailableQty { get; set; }
+        public decimal IncomingQty { get; set; }
+        public decimal AllocatedQty { get; set; }
+        public decimal ShortageQty { get; set; }
+    }
+
+    #endregion
+
+    #region ENUM
+    public enum CalculationStatus
+    {
+        Processing = 1,
+        Completed = 2,
+        Failed = 3,
+        Superseded = 4
+    }
+    public enum ProductionPlanStatus
+    {
+        Draft = 1,
+        Calculating = 2,
+        Calculated = 3,
+        PendingApproval = 4,
+        Approved = 5,
+        InProgress = 6,
+        PartiallyCompleted = 7,
+        Completed = 8,
+        Cancelled = 9
+    }
+    #endregion
+
+    #region Extend class
+    public class ProductionPlanCalculationItem
+    {
+        public ProductionPlanDto Plan { get; set; }
+
+        public ProductionPlanCalculationDto Calculation { get; set; }
+
+        public List<ProductionPlanDetailDto> Details { get; set; }
+    }
+
+    public class BomExplosionNode
+    {
+        public ulong ProductionPlanDetailId { get; set; }
+
+        public ulong ProductionPlanCalculationId { get; set; }
+
+        public ulong BomId { get; set; }
+
+        public string? BOMVersion { get; set; }
+
+        public ulong BomDetailId { get; set; }
+
+        public ulong ParentProductId { get; set; }
+
+        public ulong ProductId { get; set; }
+
+        public ulong UnitId { get; set; }
+
+        public decimal QtyPer { get; set; }
+
+        public decimal ScrapRate { get; set; }
+
+        public decimal FixedScrapQty { get; set; }
+
+        public decimal ParentRequiredQty { get; set; }
+
+        public decimal RequiredQty { get; set; }
+
+        public int Level { get; set; }
+
+        public string Path { get; set; } = string.Empty;
+
+        public bool IsLeaf { get; set; }
+
+        public BomExplosionNode? Parent { get; set; }
+
+        public List<BomExplosionNode> Children { get; set; } = new();
+    }
+
+    public class BomExplosionContext
+    {
+        public const int MaxLevel = 20;
+
+        public HashSet<ulong> CurrentPathProductIds { get; set; } = new();
+
+        public List<BomExplosionNode> Nodes { get; set; } = new();
     }
     #endregion
 }

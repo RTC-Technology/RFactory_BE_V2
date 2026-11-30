@@ -28,12 +28,14 @@ public partial class ProductionPlanMaterialSource
     /// <summary>
     /// Aggregated production plan material ID
     /// </summary>
-    public ulong ProductionPlanMaterialId { get; set; }
+    public ulong? ProductionPlanMaterialId { get; set; }
 
     /// <summary>
     /// Root production plan detail ID
     /// </summary>
-    public ulong ProductionPlanDetailId { get; set; }
+    public ulong? ProductionPlanDetailId { get; set; }
+
+    public long? ProductionPlanCalculationId { get; set; }
 
     /// <summary>
     /// Bill of Materials ID
@@ -68,7 +70,7 @@ public partial class ProductionPlanMaterialSource
     /// <summary>
     /// BOM explosion level: 1-First level, 2-Second level, etc.
     /// </summary>
-    public uint Level { get; set; }
+    public int Level { get; set; }
 
     /// <summary>
     /// BOM explosion path. Example: SP-A/BTP-A/NVL-01
@@ -94,4 +96,8 @@ public partial class ProductionPlanMaterialSource
     /// Component unit ID
     /// </summary>
     public ulong UnitId { get; set; }
+
+    public decimal? FixedScrapQty { get; set; }
+
+    public decimal? ParentRequiredQty { get; set; }
 }
