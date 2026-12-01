@@ -218,6 +218,10 @@ public static class DependencyInjection
         services.AddScoped<IProductionPlanFgBalanceService, ProductionPlanFgBalanceService>();
 
 
+        services.AddScoped<IProductionPlanMaterialService, ProductionPlanMaterialService>();
+        services.AddScoped<IProductionPlanMaterialBalanceService, ProductionPlanMaterialBalanceService>();
+        services.AddScoped<IProductionPlanBomService, ProductionPlanBomService>();
+
         return services;
     }
 }

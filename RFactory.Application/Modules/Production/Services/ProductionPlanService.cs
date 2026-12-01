@@ -805,8 +805,34 @@ namespace RFactory.Application.Modules.Production.Services
 
                 if (!fgResult.Succeeded) throw new Exception(fgResult.Error);
 
+                // =====================================================
+                // BƯỚC 9: BUNG BOM VÀ CHUẨN BỊ NHU CẦU VẬT TƯ
+                // =====================================================
 
-                // BƯỚC 8: Chuyển calculation Completed cũ thành Superseded (chỉ query theo ids)
+                var materialResult = await _materialService.CalculateBatchAsync(items, calculationGroupId, factoryIds[0]!.Value, ct);
+
+                if (!materialResult.Succeeded) throw new Exception(materialResult.Error);
+
+                var materialContext = materialResult.Data;
+
+                // =====================================================
+                // BƯỚC 10: TỔNG HỢP MATERIAL VÀ LƯU SOURCE
+                // =====================================================
+
+                var aggregateResult = await _materialService.AggregateBatchAsync(materialContext, ct);
+
+                if (!aggregateResult.Succeeded) throw new Exception(aggregateResult.Error);
+
+                // =====================================================
+                // BƯỚC 11: PHÂN BỔ TỒN KHO VẬT TƯ THEO WAREHOUSE
+                // =====================================================
+
+                var materialBalanceResult = await _materialBalanceService.AllocateBatchAsync(materialContext, ct);
+
+                if (!materialBalanceResult.Succeeded) throw new Exception(materialBalanceResult.Error);
+
+
+                // Chuyển calculation Completed cũ thành Superseded (chỉ query theo ids)
                 var newCalIds = trackedEntries.Select(e => e.CalEntity.Id).ToList();
                 var previousCompletedCals = await _repository.Where(
                     x => planIds.Contains(x.ProductionPlanId)
@@ -998,7 +1024,7 @@ namespace RFactory.Application.Modules.Production.Services
             // 3. Tính tồn kho và phân bổ cho từng detail
             foreach (var detail in details)
             {
-                var productId = (long)detail.ProductId;
+                var productId = (ulong)detail.ProductId;
 
                 var balances = balanceGroups.TryGetValue(productId, out var rows) ? rows : new List<ProductionPlanInventoryBalanceDto>();
 
@@ -1088,7 +1114,7 @@ namespace RFactory.Application.Modules.Production.Services
                     foreach (var detail in item.Details)
                     {
                         var productBalances = remainingBalances
-                            .Where(x => x.Key.ProductId == (long)detail.ProductId)
+                            .Where(x => x.Key.ProductId == (ulong)detail.ProductId)
                             .OrderBy(x => x.Key.WarehouseId)
                             .ToList();
 
@@ -1154,6 +1180,793 @@ namespace RFactory.Application.Modules.Production.Services
             catch (Exception ex)
             {
                 return Result.Failure(ex.Message);
+            }
+        }
+    }
+
+    public class ProductionPlanMaterialService : IProductionPlanMaterialService
+    {
+        private readonly IRepository<Entities.ProductionPlanMaterial> _repository;
+        private readonly IRepository<Entities.ProductionPlanMaterialSource> _sourceRepository;
+
+        private readonly IProductionPlanBomService _bomService;
+        private readonly IProductionPlanFgBalanceService _fgBalanceService;
+
+        private readonly IMapper _mapper;
+
+        public ProductionPlanMaterialService(
+            IRepository<Entities.ProductionPlanMaterial> repository,
+            IRepository<Entities.ProductionPlanMaterialSource> sourceRepository,
+            IProductionPlanBomService bomService,
+            IProductionPlanFgBalanceService fgBalanceService,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _sourceRepository = sourceRepository;
+            _bomService = bomService;
+            _fgBalanceService = fgBalanceService;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<bool>> AggregateBatchAsync(ProductionPlanMaterialCalculationContext context, CancellationToken ct = default)
+        {
+            try
+            {
+                if (context == null) return Result<bool>.Failure("Material calculation context is null.");
+
+                if (context.Sources.Count == 0) return Result<bool>.Success(true);
+
+                // 1. Gom Source theo ProductId + UnitId.
+                var groups = context.Sources
+                    .GroupBy(x => new
+                    {
+                        x.ProductId,
+                        x.UnitId
+                    })
+                    .ToList();
+
+                var materialMap = new Dictionary<(ulong ProductId, ulong UnitId), Entities.ProductionPlanMaterial>();
+
+                // 2. Tạo Material.
+                foreach (var group in groups)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var material = new Entities.ProductionPlanMaterial
+                    {
+                        CalculationGroupId = context.CalculationGroupId,
+
+                        ProductId = group.Key.ProductId,
+                        UnitId = group.Key.UnitId,
+
+                        RequiredQty = group.Sum(x => x.RequiredQty),
+
+                        ReservedQty = 0,
+                        OnHandQty = 0,
+                        BlockedQty = 0,
+                        AvailableQty = 0,
+                        IncomingQty = 0,
+
+                        ShortageQty = group.Sum(x => x.RequiredQty),
+
+                        Status = 1,
+                        IsDeleted = false
+                    };
+
+                    await _repository.Add(material, ct);
+
+                    materialMap.Add((group.Key.ProductId, group.Key.UnitId), material);
+
+                    context.Materials.Add(material);
+                }
+
+                // 3. Tạo Source theo thứ tự node cha trước node con.
+                var sourceMap = new Dictionary<string, ulong>();
+
+                var pendingSources = context.Sources.OrderBy(x => x.Level).ToList();
+
+                foreach (var source in pendingSources)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var material = materialMap[(source.ProductId, source.UnitId)];
+
+                    ulong? parentSourceId = null;
+
+                    if (source.ParentNodeKey != null)
+                    {
+                        if (!sourceMap.TryGetValue(source.ParentNodeKey, out var parentId))
+                        {
+                            throw new InvalidOperationException($"Parent Source not found: {source.ParentNodeKey}");
+                        }
+
+                        parentSourceId = parentId;
+                    }
+
+                    var entity = new Entities.ProductionPlanMaterialSource
+                    {
+                        ProductionPlanMaterialId = material.Id,
+
+                        ProductionPlanDetailId = source.ProductionPlanDetailId,
+
+                        ProductionPlanCalculationId = checked((long)source.ProductionPlanCalculationId),
+
+                        Bomid = source.BomId,
+                        Bomversion = source.BomVersion,
+                        BomdetailId = source.BomDetailId,
+
+                        ParentProductId = source.ParentProductId,
+                        ProductId = source.ProductId,
+
+                        ParentSourceId = parentSourceId,
+
+                        Level = source.Level,
+                        Path = source.Path,
+
+                        QtyPer = source.QtyPer,
+                        ScrapRate = source.ScrapRate,
+                        RequiredQty = source.RequiredQty,
+
+                        UnitId = source.UnitId,
+
+                        FixedScrapQty = source.FixedScrapQty,
+                        ParentRequiredQty = source.ParentRequiredQty,
+
+                        IsDeleted = false
+                    };
+
+                    await _sourceRepository.Add(entity, ct);
+
+                    sourceMap.Add(source.NodeKey, entity.Id);
+                }
+
+                return Result<bool>.Success(true);
+            }
+            catch (Exception ex)
+            {
+                return Result<bool>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<Result<ProductionPlanMaterialCalculationContext>> CalculateBatchAsync(List<ProductionPlanCalculationItem> items, ulong calculationGroupId, ulong factoryId, CancellationToken ct = default)
+        {
+            try
+            {
+                if (items == null || items.Count == 0) return Result<ProductionPlanMaterialCalculationContext>.Failure("No calculation items.");
+
+                var context = new ProductionPlanMaterialCalculationContext
+                {
+                    CalculationGroupId = calculationGroupId,
+                    FactoryId = factoryId
+                };
+
+                // 1. Lấy các sản phẩm cần sản xuất sau bước FG.
+                var rootProductIds = items
+                    .SelectMany(x => x.Details)
+                    .Select(x => checked((ulong)x.ProductId))
+                    .Distinct()
+                    .ToList();
+
+                // 2. Tải trước toàn bộ cây BOM.
+                var graphResult = await _bomService.LoadBomGraphAsync(rootProductIds, ct);
+
+                if (!graphResult.Succeeded) throw new Exception(graphResult.Error);
+
+                var bomGraph = graphResult.Data;
+
+                // 3. Thu thập tất cả ProductId có thể xuất hiện trong BOM.
+                var materialProductIds = bomGraph.Values
+                    .SelectMany(x => x.Details)
+                    .Select(x => x.ProductId)
+                    .Concat(rootProductIds)
+                    .Distinct()
+                    .ToList();
+
+                // 4. Lấy tồn kho một lần.
+                var inventoryResult = await _fgBalanceService.GetFinishedGoodsBalanceAsync(factoryId, materialProductIds, ct);
+
+                if (!inventoryResult.Succeeded) throw new Exception(inventoryResult.Error);
+
+                context.Inventory = inventoryResult.Data;
+
+                // 5. Duyệt theo thứ tự kế hoạch đã được Calculation Service sắp xếp.
+                foreach (var item in items)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var planId = checked((ulong)item.Plan.Id);
+                    var calculationId = checked((ulong)item.Calculation.Id);
+
+                    foreach (var detail in item.Details)
+                    {
+                        ct.ThrowIfCancellationRequested();
+
+                        // Phải thay ProductionQty bằng property thực tế
+                        // thể hiện số lượng còn cần sản xuất sau bước FG.
+                        var productionQty = GetRemainingProductionQty(detail);
+
+                        if (productionQty <= 0) continue;
+
+                        var productId = checked((ulong)detail.ProductId);
+
+                        // 6. Bung BOM. Callback phân bổ tồn kho từng node.
+                        var explosionResult = await _bomService.ExplodeAsync(productId, productionQty, bomGraph, async (node, token) =>
+                            {
+                                token.ThrowIfCancellationRequested();
+
+                                // Phân bổ tồn kho cho cả bán thành phẩm
+                                // và vật tư lá để không sử dụng trùng stock.
+                                return AllocateFromSnapshot(context, node.ProductId, node.UnitId, node.RequiredQty);
+                            },
+                            ct);
+
+                        if (!explosionResult.Succeeded) throw new Exception(explosionResult.Error);
+
+                        // 7. Chuyển các node sang Source Draft.
+                        foreach (var node in explosionResult.Data)
+                        {
+                            context.Sources.Add(new ProductionPlanMaterialSourceDraft
+                            {
+                                NodeKey = node.NodeKey,
+                                ParentNodeKey = node.ParentNodeKey,
+
+                                ProductionPlanDetailId = checked((ulong)detail.Id),
+                                ProductionPlanCalculationId = calculationId,
+
+                                BomId = node.BomId,
+                                BomVersion = node.BomVersion,
+                                BomDetailId = node.BomDetailId,
+
+                                ParentProductId = node.ParentProductId,
+                                ProductId = node.ProductId,
+
+                                Level = node.Level,
+                                Path = node.Path,
+
+                                QtyPer = node.QtyPer,
+                                ScrapRate = node.ScrapRate,
+
+                                // Lưu nhu cầu gộp của node.
+                                RequiredQty = node.RequiredQty,
+
+                                UnitId = node.UnitId,
+
+                                FixedScrapQty = node.FixedScrapQty,
+                                ParentRequiredQty = node.ParentRequiredQty
+                            });
+                        }
+                    }
+                }
+
+                return Result<ProductionPlanMaterialCalculationContext>.Success(context);
+            }
+            catch (Exception ex)
+            {
+                return Result<ProductionPlanMaterialCalculationContext>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<Result<ProductionPlanMaterialDto>> CreateAsync(ProductionPlanMaterialRequest request, CancellationToken ct = default)
+        {
+            var entity = _mapper.Map<Entities.ProductionPlanMaterial>(request);
+            await _repository.Add(entity, ct);
+            return Result<ProductionPlanMaterialDto>.Success(_mapper.Map<ProductionPlanMaterialDto>(entity));
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var deleted = await _repository.DeleteById(id, ct);
+            return deleted ? Result.Success() : Result.Failure($"Production plan material {id} was not found.");
+        }
+
+        public async Task<List<ProductionPlanMaterialDto>> GetAllAsync(CancellationToken ct = default)
+         => _mapper.Map<List<ProductionPlanMaterialDto>>(await _repository.GetAll(ct));
+        public async Task<ProductionPlanMaterialDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<ProductionPlanMaterialDto>(entity);
+        }
+
+        public async Task<Result<ProductionPlanMaterialDto>> UpdateAsync(ulong id, ProductionPlanMaterialRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<ProductionPlanMaterialDto>.Failure($"Production plan material {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<ProductionPlanMaterialDto>.Success(_mapper.Map<ProductionPlanMaterialDto>(entity));
+        }
+
+        private decimal AllocateFromSnapshot(ProductionPlanMaterialCalculationContext context, ulong productId, ulong unitId, decimal requiredQty)
+        {
+            var remainingQty = requiredQty;
+
+            var stocks = context.Inventory
+                .Where(x =>
+                    x.ProductId == productId &&
+                    x.UnitId == unitId)
+                .OrderBy(x => x.WarehouseId)
+                .ToList();
+
+            foreach (var stock in stocks)
+            {
+                if (remainingQty <= 0)
+                    break;
+
+                var allocation = context.Allocations.FirstOrDefault(x =>
+                    x.ProductId == productId &&
+                    x.UnitId == unitId &&
+                    x.WarehouseId == stock.WarehouseId);
+
+                if (allocation == null)
+                {
+                    allocation = new ProductionPlanMaterialAllocationDto
+                    {
+                        ProductId = productId,
+                        UnitId = unitId,
+                        WarehouseId = stock.WarehouseId,
+
+                        OnHandQty = stock.OnHandQty,
+                        ReservedQty = stock.ReservedQty,
+                        BlockedQty = stock.BlockedQty,
+
+                        AvailableQty = stock.AvailableQty,
+                        IncomingQty = stock.IncomingQty
+                    };
+
+                    context.Allocations.Add(allocation);
+                }
+
+                var remainingAvailable = Math.Max(
+                    0,
+                    allocation.AvailableQty - allocation.AllocatedQty);
+
+                var allocatedQty = Math.Min(
+                    remainingQty,
+                    remainingAvailable);
+
+                allocation.AllocatedQty += allocatedQty;
+
+                remainingQty -= allocatedQty;
+            }
+
+            return remainingQty;
+        }
+
+        private decimal GetRemainingProductionQty(ProductionPlanDetailDto detail)
+        {
+            // Thay bằng đúng property mà FG Service đã cập nhật.
+            // Không dùng trực tiếp PlannedQty nếu đã trừ tồn kho thành phẩm.
+            return detail.AllocatedFgqty ?? 0M;
+        }
+    }
+
+    public class ProductionPlanMaterialBalanceService : IProductionPlanMaterialBalanceService
+    {
+        private readonly IRepository<Entities.ProductionPlanMaterialBalance> _repository;
+        private readonly IRepository<Entities.ProductionPlanMaterial> _materialRepository;
+        private readonly IMapper _mapper;
+
+        public ProductionPlanMaterialBalanceService(
+            IRepository<Entities.ProductionPlanMaterialBalance> repository,
+            IRepository<Entities.ProductionPlanMaterial> materialRepository,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _materialRepository = materialRepository;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<bool>> AllocateBatchAsync(ProductionPlanMaterialCalculationContext context, CancellationToken ct = default)
+        {
+            try
+            {
+                if (context == null) return Result<bool>.Failure("Material calculation context is null.");
+
+                if (context.CalculationGroupId == 0) return Result<bool>.Failure("CalculationGroupId is required.");
+
+                // ================================================
+                // BƯỚC 1: LẤY MATERIAL THEO GROUP
+                // ================================================
+
+                var materials = _mapper.Map<List<ProductionPlanMaterialDto>>
+                    (await _materialRepository.Where(x => x.CalculationGroupId == context.CalculationGroupId && !x.IsDeleted, ct));
+
+                if (materials.Count == 0) return Result<bool>.Success(true);
+
+                // ================================================
+                // BƯỚC 2: DUYỆT TỪNG MATERIAL
+                // ================================================
+
+                foreach (var material in materials)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var productId = material.ProductId;
+                    var unitId = material.UnitId;
+
+                    // Tồn kho của sản phẩm tại tất cả Warehouse.
+                    var stocks = context.Inventory
+                        .Where(x =>
+                            x.ProductId == productId &&
+                            x.UnitId == unitId)
+                        .ToList();
+
+                    // Kết quả phân bổ đã được tính ở Bước 3.
+                    var allocations = context.Allocations
+                        .Where(x =>
+                            x.ProductId == productId &&
+                            x.UnitId == unitId)
+                        .ToList();
+
+                    // ============================================
+                    // BƯỚC 3: TÍNH TỔNG TỒN KHO
+                    // ============================================
+
+                    material.OnHandQty = stocks.Sum(x => x.OnHandQty);
+
+                    material.ReservedQty = stocks.Sum(x => x.ReservedQty);
+
+                    material.BlockedQty = stocks.Sum(x => x.BlockedQty);
+
+                    material.AvailableQty = stocks.Sum(x => x.AvailableQty);
+
+                    material.IncomingQty = stocks.Sum(x => x.IncomingQty);
+
+                    // ============================================
+                    // BƯỚC 4: LƯU BALANCE THEO WAREHOUSE
+                    // ============================================
+
+                    foreach (var stock in stocks)
+                    {
+                        var allocation = allocations.FirstOrDefault(x => x.WarehouseId == stock.WarehouseId);
+
+                        var allocatedQty = allocation?.AllocatedQty ?? 0;
+
+                        var balance = new Entities.ProductionPlanMaterialBalance
+                        {
+                            ProductionPlanMaterialId = material.Id,
+                            ProductionPlanCalculationId = null,
+                            WarehouseId = stock.WarehouseId,
+                            ProductId = material.ProductId,
+                            OnHandQty = stock.OnHandQty,
+                            ReservedQty = stock.ReservedQty,
+                            BlockedQty = stock.BlockedQty,
+                            AvailableQty = stock.AvailableQty,
+                            IncomingQty = stock.IncomingQty,
+                            AllocatedQty = allocatedQty,
+
+                            // Shortage được tính ở cấp Material,
+                            // không phân bổ giả định xuống từng Warehouse.
+                            ShortageQty = 0,
+                            IsDeleted = false
+                        };
+
+                        await _repository.Add(balance, ct);
+                    }
+
+                    // ============================================
+                    // BƯỚC 5: TÍNH SHORTAGE CỦA MATERIAL
+                    // ============================================
+
+                    var totalAllocated = allocations.Sum(x => x.AllocatedQty);
+
+                    material.ShortageQty = Math.Max(0, material.RequiredQty - totalAllocated - material.IncomingQty);
+
+                    // ============================================
+                    // BƯỚC 6: CẬP NHẬT STATUS
+                    // ============================================
+
+                    material.Status = CalculateMaterialStatus(material);
+
+                    var materialEnity = await _materialRepository.GetById(material.Id, ct);
+                    if (materialEnity is not null) await _materialRepository.Update(_mapper.Map(material, materialEnity), ct);
+
+                    //await _materialRepository.Update(material, ct);
+                }
+
+                return Result<bool>.Success(true);
+            }
+            catch (Exception ex)
+            {
+                return Result<bool>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<Result<ProductionPlanMaterialBalanceDto>> CreateAsync(ProductionPlanMaterialBalanceRequest request, CancellationToken ct = default)
+        {
+            var entity = _mapper.Map<Entities.ProductionPlanMaterialBalance>(request);
+            await _repository.Add(entity, ct);
+            return Result<ProductionPlanMaterialBalanceDto>.Success(_mapper.Map<ProductionPlanMaterialBalanceDto>(entity));
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var deleted = await _repository.DeleteById(id, ct);
+            return deleted ? Result.Success() : Result.Failure($"Production plan material balance {id} was not found.");
+        }
+
+        public async Task<List<ProductionPlanMaterialBalanceDto>> GetAllAsync(CancellationToken ct = default)
+         => _mapper.Map<List<ProductionPlanMaterialBalanceDto>>(await _repository.GetAll(ct));
+        public async Task<ProductionPlanMaterialBalanceDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<ProductionPlanMaterialBalanceDto>(entity);
+        }
+
+        public async Task<Result<ProductionPlanMaterialBalanceDto>> UpdateAsync(ulong id, ProductionPlanMaterialBalanceRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<ProductionPlanMaterialBalanceDto>.Failure($"Production plan material balance {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<ProductionPlanMaterialBalanceDto>.Success(_mapper.Map<ProductionPlanMaterialBalanceDto>(entity));
+        }
+
+        private int CalculateMaterialStatus(ProductionPlanMaterialDto material)
+        {
+            if (material.RequiredQty <= 0) return (int)ProductionPlanMaterialStatus.NotChecked;
+
+            if (material.ShortageQty <= 0) return (int)ProductionPlanMaterialStatus.Available;
+
+            var allocatedQty = material.RequiredQty - material.ShortageQty - material.IncomingQty;
+
+            if (allocatedQty <= 0) return (int)ProductionPlanMaterialStatus.Insufficient;
+            return (int)ProductionPlanMaterialStatus.PartiallyAvailable;
+        }
+    }
+
+    public class ProductionPlanBomService : IProductionPlanBomService
+    {
+        private readonly IRepository<Entities.Bom> _bomRepository;
+        private readonly IRepository<Entities.BomDetail> _bomDetailRepository;
+
+        private const int MaxBomLevel = 20;
+
+        public ProductionPlanBomService(
+            IRepository<Entities.Bom> bomRepository,
+            IRepository<Entities.BomDetail> bomDetailRepository)
+        {
+            _bomRepository = bomRepository;
+            _bomDetailRepository = bomDetailRepository;
+        }
+
+        public async Task<Result<Dictionary<ulong, BomDefinitionDto>>> LoadBomGraphAsync(List<ulong> rootProductIds, CancellationToken ct = default)
+        {
+            try
+            {
+                var graph = new Dictionary<ulong, BomDefinitionDto>();
+
+                var frontier = rootProductIds.Distinct().ToList();
+
+                while (frontier.Count > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    frontier = frontier
+                        .Where(x => !graph.ContainsKey(x))
+                        .Distinct()
+                        .ToList();
+
+                    if (frontier.Count == 0) break;
+
+                    // Lấy BOM hoạt động của tất cả sản phẩm ở cấp hiện tại.
+                    var boms = await _bomRepository.Where(x => frontier.Contains(checked((ulong)x.ProductId!.Value)) && !x.IsDeleted && x.IsActive == true, ct);
+
+                    var duplicateBom = boms
+                        .GroupBy(x => checked((ulong)x.ProductId!.Value))
+                        .FirstOrDefault(x => x.Count() > 1);
+
+                    if (duplicateBom != null) throw new InvalidOperationException($"Product {duplicateBom.Key} has multiple active BOMs.");
+
+
+                    if (boms.Count == 0) break;
+
+                    var bomIds = boms
+                        .Select(x => x.Id)
+                        .ToList();
+
+                    var details = await _bomDetailRepository.Where(
+                        x => bomIds.Contains((ulong)x.BomId!.Value)
+                             && !x.IsDeleted,
+                        ct);
+
+                    var detailLookup = details.ToLookup(x => x.BomId);
+
+                    var nextProductIds = new List<ulong>();
+
+                    foreach (var bom in boms)
+                    {
+                        var productId = checked((ulong)bom.ProductId!.Value);
+
+                        var definition = new BomDefinitionDto
+                        {
+                            BomId = bom.Id,
+                            ProductId = productId,
+                            Version = bom.Version
+                        };
+
+                        foreach (var detail in detailLookup[(long)bom.Id])
+                        {
+                            if (detail.ProductId == null ||
+                                detail.ProductId <= 0 ||
+                                detail.Quantity == null ||
+                                detail.Quantity <= 0 ||
+                                detail.UnitId == null ||
+                                detail.UnitId <= 0)
+                            {
+                                throw new InvalidOperationException($"Invalid BOM Detail {detail.Id}.");
+                            }
+
+                            var childProductId = checked((ulong)detail.ProductId.Value);
+
+                            definition.Details.Add(new BomDefinitionDetailDto
+                            {
+                                BomDetailId = detail.Id,
+                                ProductId = childProductId,
+                                Quantity = detail.Quantity.Value,
+                                ScrapRate = Convert.ToDecimal(detail.ScrapRate ?? 0),
+                                FixedScrapQty = Convert.ToDecimal(detail.FixedScrapQty ?? 0),
+                                UnitId = checked((ulong)detail.UnitId.Value)
+                            });
+
+                            nextProductIds.Add(childProductId);
+                        }
+
+                        if (definition.Details.Count == 0)
+                        {
+                            throw new InvalidOperationException($"BOM {bom.Id} has no active details.");
+                        }
+
+                        graph.Add(productId, definition);
+                    }
+
+                    frontier = nextProductIds
+                        .Distinct()
+                        .Where(x => !graph.ContainsKey(x))
+                        .ToList();
+                }
+
+                return Result<Dictionary<ulong, BomDefinitionDto>>.Success(graph);
+            }
+            catch (Exception ex)
+            {
+                return Result<Dictionary<ulong, BomDefinitionDto>>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<Result<List<BomExplosionNode>>> ExplodeAsync(
+            ulong productId,
+            decimal requiredQty,
+            Dictionary<ulong, BomDefinitionDto> bomGraph,
+            Func<BomExplosionNode, CancellationToken, Task<decimal>> getQtyToExplode,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                var nodes = new List<BomExplosionNode>();
+                var currentPath = new HashSet<ulong>();
+
+                await ExplodeProductAsync(
+                    productId,
+                    requiredQty,
+                    null,
+                    1,
+                    productId.ToString(),
+                    bomGraph,
+                    getQtyToExplode,
+                    currentPath,
+                    nodes,
+                    ct);
+
+                return Result<List<BomExplosionNode>>.Success(nodes);
+            }
+            catch (Exception ex)
+            {
+                return Result<List<BomExplosionNode>>.Failure(ex.Message);
+            }
+        }
+
+        private async Task ExplodeProductAsync(
+            ulong productId,
+            decimal requiredQty,
+            string? parentNodeKey,
+            int level,
+            string parentPath,
+            Dictionary<ulong, BomDefinitionDto> bomGraph,
+            Func<BomExplosionNode, CancellationToken, Task<decimal>> getQtyToExplode,
+            HashSet<ulong> currentPath,
+            List<BomExplosionNode> nodes,
+            CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (level > MaxBomLevel) throw new InvalidOperationException($"BOM exceeds maximum level {MaxBomLevel}.");
+
+            if (!currentPath.Add(productId)) throw new InvalidOperationException($"Circular BOM detected at ProductId {productId}.");
+
+            try
+            {
+                if (!bomGraph.TryGetValue(productId, out var bom)) return;
+
+                foreach (var detail in bom.Details)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var baseQty = requiredQty * detail.Quantity;
+
+                    // Tạm dùng quy ước ScrapRate là tỷ lệ thập phân.
+                    var childRequiredQty = baseQty * (1 + detail.ScrapRate / 100) + detail.FixedScrapQty;
+
+                    var childHasBom = bomGraph.ContainsKey(detail.ProductId);
+
+                    var node = new BomExplosionNode
+                    {
+                        BomId = bom.BomId,
+                        BomVersion = bom.Version,
+
+                        BomDetailId = detail.BomDetailId,
+
+                        ParentProductId = productId,
+                        ProductId = detail.ProductId,
+
+                        ParentNodeKey = parentNodeKey,
+
+                        Level = level,
+                        Path = $"{parentPath}/{detail.ProductId}",
+
+                        QtyPer = detail.Quantity,
+                        ScrapRate = detail.ScrapRate,
+                        FixedScrapQty = detail.FixedScrapQty,
+
+                        ParentRequiredQty = requiredQty,
+                        RequiredQty = childRequiredQty,
+
+                        UnitId = detail.UnitId,
+                        HasBom = childHasBom
+                    };
+
+                    nodes.Add(node);
+
+                    // Callback của Material Service:
+                    // phân bổ tồn kho và trả về số lượng còn thiếu.
+                    var qtyToExplode = await getQtyToExplode(node, ct);
+
+                    node.QtyToExplode = qtyToExplode;
+
+                    if (qtyToExplode < 0 || qtyToExplode > childRequiredQty)
+                    {
+                        throw new InvalidOperationException(
+                            $"Invalid explosion quantity for ProductId {detail.ProductId}.");
+                    }
+
+                    // Chỉ bung BOM nếu có BOM và còn thiếu.
+                    if (childHasBom && qtyToExplode > 0)
+                    {
+                        await ExplodeProductAsync(
+                            detail.ProductId,
+                            qtyToExplode,
+                            node.NodeKey,
+                            level + 1,
+                            node.Path,
+                            bomGraph,
+                            getQtyToExplode,
+                            currentPath,
+                            nodes,
+                            ct);
+                    }
+                }
+            }
+            finally
+            {
+                currentPath.Remove(productId);
             }
         }
     }

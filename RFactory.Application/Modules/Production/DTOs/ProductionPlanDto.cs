@@ -300,19 +300,6 @@ namespace RFactory.Application.Modules.Production.DTOs
         public string Remark { get; set; }
     }
 
-    public class ProductionPlanInventoryBalanceDto
-    {
-        public long ProductId { get; set; }
-
-        public long WarehouseId { get; set; }
-
-        public decimal OnHandQty { get; set; }
-
-        public decimal ReservedQty { get; set; }
-
-        public decimal AvailableQty { get; set; }
-    }
-
     public class ProductionPlanFgBalanceDto
     {
         /// <summary>
@@ -527,6 +514,100 @@ namespace RFactory.Application.Modules.Production.DTOs
         /// </summary>
         public decimal ShortageQty { get; set; }
     }
+
+    public class ProductionPlanMaterialSourceDto
+    {
+        /// <summary>
+        /// Primary Key
+        /// </summary>
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        /// <summary>
+        /// Aggregated production plan material ID
+        /// </summary>
+        public ulong? ProductionPlanMaterialId { get; set; }
+
+        /// <summary>
+        /// Root production plan detail ID
+        /// </summary>
+        public ulong? ProductionPlanDetailId { get; set; }
+
+        public long? ProductionPlanCalculationId { get; set; }
+
+        /// <summary>
+        /// Bill of Materials ID
+        /// </summary>
+        public ulong Bomid { get; set; }
+
+        /// <summary>
+        /// Bill of Materials version used for calculation
+        /// </summary>
+        public string Bomversion { get; set; }
+
+        /// <summary>
+        /// Bill of Materials detail ID
+        /// </summary>
+        public ulong BomdetailId { get; set; }
+
+        /// <summary>
+        /// Parent product or semi-finished product ID in BOM
+        /// </summary>
+        public ulong ParentProductId { get; set; }
+
+        /// <summary>
+        /// Component material or semi-finished product ID
+        /// </summary>
+        public ulong ProductId { get; set; }
+
+        /// <summary>
+        /// Parent BOM explosion source ID. NULL means the first BOM level
+        /// </summary>
+        public ulong? ParentSourceId { get; set; }
+
+        /// <summary>
+        /// BOM explosion level: 1-First level, 2-Second level, etc.
+        /// </summary>
+        public int Level { get; set; }
+
+        /// <summary>
+        /// BOM explosion path. Example: SP-A/BTP-A/NVL-01
+        /// </summary>
+        public string Path { get; set; }
+
+        /// <summary>
+        /// Component quantity required per parent product according to BOM
+        /// </summary>
+        public decimal QtyPer { get; set; }
+
+        /// <summary>
+        /// Scrap rate as decimal ratio. Example: 0.020000 means 2 percent
+        /// </summary>
+        public decimal ScrapRate { get; set; }
+
+        /// <summary>
+        /// Calculated component requirement. Formula: ParentRequiredQty * QtyPer * (1 + ScrapRate), after unit conversion
+        /// </summary>
+        public decimal RequiredQty { get; set; }
+
+        /// <summary>
+        /// Component unit ID
+        /// </summary>
+        public ulong UnitId { get; set; }
+
+        public decimal? FixedScrapQty { get; set; }
+
+        public decimal? ParentRequiredQty { get; set; }
+    }
     #endregion
 
     #region Request
@@ -646,6 +727,28 @@ namespace RFactory.Application.Modules.Production.DTOs
         public decimal ShortageQty { get; set; }
     }
 
+    public class ProductionPlanMaterialSourceRequest
+    {
+        public ulong Id { get; set; }
+        public ulong? ProductionPlanMaterialId { get; set; }
+        public ulong? ProductionPlanDetailId { get; set; }
+
+        public long? ProductionPlanCalculationId { get; set; }
+        public ulong Bomid { get; set; }
+        public string Bomversion { get; set; }
+        public ulong BomdetailId { get; set; }
+        public ulong ParentProductId { get; set; }
+        public ulong ProductId { get; set; }
+        public ulong? ParentSourceId { get; set; }
+        public int Level { get; set; }
+        public string Path { get; set; }
+        public decimal QtyPer { get; set; }
+        public decimal ScrapRate { get; set; }
+        public decimal RequiredQty { get; set; }
+        public ulong UnitId { get; set; }
+        public decimal? FixedScrapQty { get; set; }
+        public decimal? ParentRequiredQty { get; set; }
+    }
     #endregion
 
     #region ENUM
@@ -668,9 +771,92 @@ namespace RFactory.Application.Modules.Production.DTOs
         Completed = 8,
         Cancelled = 9
     }
+
+    public enum ProductionPlanMaterialStatus
+    {
+        NotChecked = 1,
+        Insufficient = 2,
+        PartiallyAvailable = 3,
+        Available = 4,
+        Reserved = 5,
+        PartiallyIssued = 6,
+        FullyIssued = 7
+    }
     #endregion
 
     #region Extend class
+
+    public class ProductionPlanMaterialSourceDraft
+    {
+        public string NodeKey { get; set; } = Guid.NewGuid().ToString("N");
+
+        public string? ParentNodeKey { get; set; }
+
+        public ulong ProductionPlanDetailId { get; set; }
+
+        public ulong ProductionPlanCalculationId { get; set; }
+
+        public ulong BomId { get; set; }
+
+        public string? BomVersion { get; set; }
+
+        public ulong BomDetailId { get; set; }
+
+        public ulong ParentProductId { get; set; }
+
+        public ulong ProductId { get; set; }
+
+        public int Level { get; set; }
+
+        public string? Path { get; set; }
+
+        public decimal QtyPer { get; set; }
+
+        public decimal ScrapRate { get; set; }
+
+        public decimal RequiredQty { get; set; }
+
+        public ulong UnitId { get; set; }
+
+        public decimal FixedScrapQty { get; set; }
+
+        public decimal ParentRequiredQty { get; set; }
+    }
+
+    public class ProductionPlanMaterialAllocationDto
+    {
+        public ulong ProductId { get; set; }
+
+        public ulong UnitId { get; set; }
+
+        public ulong WarehouseId { get; set; }
+
+        public decimal OnHandQty { get; set; }
+
+        public decimal ReservedQty { get; set; }
+
+        public decimal BlockedQty { get; set; }
+
+        public decimal AvailableQty { get; set; }
+
+        public decimal IncomingQty { get; set; }
+
+        public decimal AllocatedQty { get; set; }
+    }
+
+    public class ProductionPlanInventoryBalanceDto
+    {
+        public ulong ProductId { get; set; }
+        public ulong UnitId { get; set; }
+        public ulong WarehouseId { get; set; }
+
+        public decimal OnHandQty { get; set; }
+        public decimal ReservedQty { get; set; }
+        public decimal BlockedQty { get; set; }
+        public decimal AvailableQty { get; set; }
+        public decimal IncomingQty { get; set; }
+    }
+
     public class ProductionPlanCalculationItem
     {
         public ProductionPlanDto Plan { get; set; }
@@ -680,15 +866,41 @@ namespace RFactory.Application.Modules.Production.DTOs
         public List<ProductionPlanDetailDto> Details { get; set; }
     }
 
+    public class BomDefinitionDto
+    {
+        public ulong BomId { get; set; }
+
+        public string? Version { get; set; }
+
+        public ulong ProductId { get; set; }
+
+        public List<BomDefinitionDetailDto> Details { get; set; } = new();
+    }
+
+    public class BomDefinitionDetailDto
+    {
+        public ulong BomDetailId { get; set; }
+
+        public ulong ProductId { get; set; }
+
+        public decimal Quantity { get; set; }
+
+        public decimal ScrapRate { get; set; }
+
+        public decimal FixedScrapQty { get; set; }
+
+        public ulong UnitId { get; set; }
+    }
+
     public class BomExplosionNode
     {
-        public ulong ProductionPlanDetailId { get; set; }
+        public string NodeKey { get; set; } = Guid.NewGuid().ToString("N");
 
-        public ulong ProductionPlanCalculationId { get; set; }
+        public string? ParentNodeKey { get; set; }
 
         public ulong BomId { get; set; }
 
-        public string? BOMVersion { get; set; }
+        public string? BomVersion { get; set; }
 
         public ulong BomDetailId { get; set; }
 
@@ -696,7 +908,9 @@ namespace RFactory.Application.Modules.Production.DTOs
 
         public ulong ProductId { get; set; }
 
-        public ulong UnitId { get; set; }
+        public int Level { get; set; }
+
+        public string Path { get; set; } = string.Empty;
 
         public decimal QtyPer { get; set; }
 
@@ -706,26 +920,15 @@ namespace RFactory.Application.Modules.Production.DTOs
 
         public decimal ParentRequiredQty { get; set; }
 
+        // Nhu cầu gộp trước khi trừ tồn kho.
         public decimal RequiredQty { get; set; }
 
-        public int Level { get; set; }
+        // Số lượng còn thiếu cần bung BOM cấp dưới.
+        public decimal QtyToExplode { get; set; }
 
-        public string Path { get; set; } = string.Empty;
+        public ulong UnitId { get; set; }
 
-        public bool IsLeaf { get; set; }
-
-        public BomExplosionNode? Parent { get; set; }
-
-        public List<BomExplosionNode> Children { get; set; } = new();
-    }
-
-    public class BomExplosionContext
-    {
-        public const int MaxLevel = 20;
-
-        public HashSet<ulong> CurrentPathProductIds { get; set; } = new();
-
-        public List<BomExplosionNode> Nodes { get; set; } = new();
+        public bool HasBom { get; set; }
     }
     #endregion
 }
