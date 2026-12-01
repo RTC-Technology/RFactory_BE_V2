@@ -120,4 +120,24 @@ public class QualityInspectionRequestController : ControllerBase
         var result = await _service.CreateExecutionAsync(id, request, CurrentUser, ct);
         return StatusCode((int)HttpStatusCode.Created, ApiResponseFactory.Success(result));
     }
+
+    [HttpGet("export")]
+    [RequirePermission(PermissionCodes.InspectionRequest.View)]
+    public async Task<IActionResult> ExportExcel(
+        [FromQuery] QualityInspectionRequestFilterDto filter,
+        CancellationToken ct)
+    {
+        var bytes = await _service.ExportExcelAsync(filter, ct);
+        var fileName = $"YeuCauKiemTraChatLuong_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+        return File(bytes, QualityExcelExportHelper.ExcelContentType, fileName);
+    }
+
+    [HttpGet("{id:long}/export")]
+    [RequirePermission(PermissionCodes.InspectionRequest.View)]
+    public async Task<IActionResult> ExportDetailExcel(ulong id, CancellationToken ct)
+    {
+        var (bytes, requestNo) = await _service.ExportDetailExcelAsync(id, ct);
+        var fileName = $"YeuCauKTCL_{requestNo}.xlsx";
+        return File(bytes, QualityExcelExportHelper.ExcelContentType, fileName);
+    }
 }

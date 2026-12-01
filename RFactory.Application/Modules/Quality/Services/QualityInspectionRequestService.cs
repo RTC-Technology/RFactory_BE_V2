@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using RFactory.Application.Modules.Quality.DTOs;
 using RFactory.Infrastructure.Data;
@@ -710,4 +711,100 @@ public class QualityInspectionRequestService : IQualityInspectionRequestService
 
         return dto;
     }
+
+    public async Task<byte[]> ExportExcelAsync(
+        QualityInspectionRequestFilterDto? filter = null,
+        CancellationToken ct = default)
+    {
+        var items = await GetAllAsync(filter, ct);
+        using var wb = new XLWorkbook();
+        AddRequestListSheets(wb, items);
+        return QualityExcelExportHelper.ToBytes(wb);
+    }
+
+    public async Task<(byte[] Content, string RequestNo)> ExportDetailExcelAsync(
+        ulong id,
+        CancellationToken ct = default)
+    {
+        var item = await GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Không tìm thấy yêu cầu kiểm tra chất lượng #{id}");
+
+        using var wb = new XLWorkbook();
+        AddRequestListSheets(wb, new[] { item });
+        return (QualityExcelExportHelper.ToBytes(wb), item.RequestNo);
+    }
+
+    private static void AddRequestListSheets(XLWorkbook wb, IReadOnlyList<QualityInspectionRequestDto> items)
+    {
+        var indexed = items.Select((x, i) => (Index: i + 1, Item: x)).ToList();
+
+        var requestCols = new (string, Func<(int Index, QualityInspectionRequestDto Item), object?>, XLAlignmentHorizontalValues?)[]
+        {
+            ("STT", r => r.Index, XLAlignmentHorizontalValues.Center),
+            ("Số phiếu YC", r => r.Item.RequestNo, null),
+            ("Ngày yêu cầu", r => r.Item.RequestDate, XLAlignmentHorizontalValues.Center),
+            ("Hạn kiểm tra", r => r.Item.InspectionDueDate, XLAlignmentHorizontalValues.Center),
+            ("Mục đích kiểm tra", r => r.Item.InspectionPurposeName, null),
+            ("Đối tượng kiểm tra", r => r.Item.InspectionObjectName, null),
+            ("Công đoạn", r => r.Item.OperationName, null),
+            ("Lệnh sản xuất", r => r.Item.ProductionOrderNo, null),
+            ("Đơn thuê gia công", r => r.Item.OutsourcingOrderNo, null),
+            ("Phiếu thống kê", r => r.Item.StatisticTicketNo, null),
+            ("Mã sản phẩm", r => r.Item.ProductCode, null),
+            ("Tên sản phẩm", r => r.Item.ProductName, null),
+            ("Số lô", r => r.Item.LotNo, null),
+            ("SL yêu cầu", r => r.Item.RequestedQuantity, XLAlignmentHorizontalValues.Right),
+            ("ĐVT", r => r.Item.UnitName, XLAlignmentHorizontalValues.Center),
+            ("SL theo ĐVT chính", r => r.Item.ConvertedQuantity, XLAlignmentHorizontalValues.Right),
+            ("ĐVT chính", r => r.Item.BaseUnitName, XLAlignmentHorizontalValues.Center),
+            ("Người yêu cầu", r => r.Item.RequesterName, null),
+            ("Đơn vị yêu cầu", r => r.Item.RequestingDepartmentName, null),
+            ("Người nhận YC", r => r.Item.AssigneeName, null),
+            ("Ưu tiên", r => r.Item.PriorityName, XLAlignmentHorizontalValues.Center),
+            ("Số phiếu KT", r => r.Item.ActiveExecutionCount, XLAlignmentHorizontalValues.Center),
+            ("KT nhiều lần", r => r.Item.AllowMultipleExecutions, XLAlignmentHorizontalValues.Center),
+            ("Trạng thái", r => r.Item.StatusName, XLAlignmentHorizontalValues.Center),
+            ("Diễn giải", r => r.Item.Description, null),
+        };
+
+        QualityExcelExportHelper.AddTableSheet(wb, "Yêu cầu KTCL", requestCols, indexed);
+
+        var linkedRows = items
+            .SelectMany(r => r.Executions.Select(e => (RequestNo: r.RequestNo, Exec: e)))
+            .ToList();
+
+        var execCols = new (string, Func<(string RequestNo, LinkedInspectionExecutionSummaryDto Exec), object?>, XLAlignmentHorizontalValues?)[]
+        {
+            ("Số phiếu YC", x => x.RequestNo, null),
+            ("Mã phiếu KT", x => x.Exec.ExecutionNo, null),
+            ("Loại kiểm tra", x => InspectionTypeName(x.Exec.InspectionType), XLAlignmentHorizontalValues.Center),
+            ("Số lô", x => x.Exec.LotNo, null),
+            ("Cỡ mẫu", x => x.Exec.SampleSize, XLAlignmentHorizontalValues.Right),
+            ("Bắt đầu", x => x.Exec.StartedAt, XLAlignmentHorizontalValues.Center),
+            ("Hoàn thành", x => x.Exec.CompletedAt, XLAlignmentHorizontalValues.Center),
+            ("Trạng thái", x => ExecutionStatusName(x.Exec.Status), XLAlignmentHorizontalValues.Center),
+        };
+
+        QualityExcelExportHelper.AddTableSheet(wb, "Phiếu KT liên kết", execCols, linkedRows);
+    }
+
+    private static string InspectionTypeName(int type) => type switch
+    {
+        1 => "IQC",
+        2 => "IPQC",
+        3 => "OQC",
+        4 => "FQC",
+        _ => type.ToString()
+    };
+
+    private static string ExecutionStatusName(int status) => status switch
+    {
+        1 => "Chờ thực hiện",
+        2 => "Đang thực hiện",
+        3 => "Đạt",
+        4 => "Không đạt",
+        5 => "Đạt một phần",
+        6 => "Đã hủy",
+        _ => status.ToString()
+    };
 }

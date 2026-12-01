@@ -1,5 +1,8 @@
 using AutoMapper;
+using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
 using RFactory.Application.Modules.Quality.DTOs;
+using RFactory.Infrastructure.Data;
 using RFactory.Infrastructure.Persistence;
 using RFactory.Shared.Results;
 using System;
@@ -206,6 +209,7 @@ namespace RFactory.Application.Modules.Quality.Services
         private readonly IRepository<Entities.InspectionExecution> _repo;
         private readonly IRepository<Entities.InspectionResult> _result;
         private readonly IRepository<Entities.QualityInspectionRequest> _requestRepo;
+        private readonly RFactoryContext _context;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
 
@@ -213,12 +217,14 @@ namespace RFactory.Application.Modules.Quality.Services
             IRepository<Entities.InspectionExecution> repo,
             IRepository<Entities.InspectionResult> result,
             IRepository<Entities.QualityInspectionRequest> requestRepo,
+            RFactoryContext context,
             IUnitOfWork unitOfWork,
             IMapper mapper)
         {
             _repo = repo;
             _result = result;
             _requestRepo = requestRepo;
+            _context = context;
             _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
@@ -423,6 +429,105 @@ namespace RFactory.Application.Modules.Quality.Services
             var (suggested, reason) = QualityInspectionRequestService.EvaluateSuggestedStatus(qcRequest.Status, linkedExecutions);
             dto.SuggestedRequestStatus = suggested;
             dto.SuggestedRequestStatusReason = reason;
+        }
+
+        public async Task<byte[]> ExportExcelAsync(ulong? inspectionPlanId = null, ulong? executionId = null, CancellationToken ct = default)
+        {
+            var execQuery = _context.InspectionExecutions.AsNoTracking().AsQueryable();
+            if (inspectionPlanId.HasValue && inspectionPlanId.Value > 0)
+            {
+                execQuery = execQuery.Where(e => e.InspectionPlanId == inspectionPlanId.Value);
+            }
+            if (executionId.HasValue && executionId.Value > 0)
+            {
+                execQuery = execQuery.Where(e => e.Id == executionId.Value);
+            }
+
+            var executions = await execQuery.OrderByDescending(e => e.Id).ToListAsync(ct);
+            var execIds = executions.Select(e => e.Id).ToList();
+
+            var results = execIds.Count > 0
+                ? await _context.InspectionResults.AsNoTracking()
+                    .Where(r => execIds.Contains(r.InspectionExecutionId))
+                    .OrderBy(r => r.InspectionExecutionId)
+                    .ThenBy(r => r.Id)
+                    .ToListAsync(ct)
+                : new List<Entities.InspectionResult>();
+
+            var reqIds = executions.Where(e => e.InspectionRequestId.HasValue).Select(e => e.InspectionRequestId!.Value).Distinct().ToList();
+            var planIds = executions.Where(e => e.InspectionPlanId.HasValue).Select(e => e.InspectionPlanId!.Value).Distinct().ToList();
+            var prodIds = executions.Where(e => e.ProductId.HasValue).Select(e => e.ProductId!.Value).Distinct().ToList();
+            var poIds = executions.Where(e => e.ProductionOrderId.HasValue).Select(e => e.ProductionOrderId!.Value).Distinct().ToList();
+            var empIds = executions.Where(e => e.InspectorId.HasValue).Select(e => e.InspectorId!.Value)
+                .Concat(results.Where(r => r.InspectorId.HasValue).Select(r => r.InspectorId!.Value))
+                .Distinct().ToList();
+            var itemIds = results.Select(r => r.InspectionItemId).Distinct().ToList();
+            var defectIds = results.Where(r => r.DefectId.HasValue).Select(r => (ulong)r.DefectId!.Value).Distinct().ToList();
+
+            var reqMap = reqIds.Count > 0
+                ? await _context.QualityInspectionRequests.AsNoTracking().Where(r => reqIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.RequestNo, ct)
+                : new Dictionary<ulong, string>();
+            var planMap = planIds.Count > 0
+                ? await _context.InspectionPlans.AsNoTracking().Where(p => planIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => $"{p.PlanCode} - {p.PlanName}", ct)
+                : new Dictionary<ulong, string>();
+            var prodMap = prodIds.Count > 0
+                ? await _context.Products.AsNoTracking().Where(p => prodIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => (p.ProductCode, p.ProductName), ct)
+                : new Dictionary<ulong, (string ProductCode, string ProductName)>();
+            var poMap = poIds.Count > 0
+                ? await _context.ProductionOrders.AsNoTracking().Where(p => poIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.OrderNo, ct)
+                : new Dictionary<ulong, string>();
+            var empMap = empIds.Count > 0
+                ? await _context.Employees.AsNoTracking().Where(e => empIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => $"{e.EmployeeCode} - {e.FullName}", ct)
+                : new Dictionary<ulong, string>();
+            var itemMap = itemIds.Count > 0
+                ? await _context.InspectionItems.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => $"{i.SequenceNo}. {i.InspectionMethod}", ct)
+                : new Dictionary<ulong, string>();
+            var defectMap = defectIds.Count > 0
+                ? await _context.Defects.AsNoTracking().Where(d => defectIds.Contains(d.Id)).ToDictionaryAsync(d => (long)d.Id, d => $"{d.DefectCode} - {d.DefectName}", ct)
+                : new Dictionary<long, string>();
+            var execNoMap = executions.ToDictionary(e => e.Id, e => e.ExecutionNo);
+
+            using var wb = new XLWorkbook();
+
+            var indexedExecs = executions.Select((e, i) => (Index: i + 1, Exec: e)).ToList();
+            var execCols = new (string, Func<(int Index, Entities.InspectionExecution Exec), object?>, XLAlignmentHorizontalValues?)[]
+            {
+                ("STT", x => x.Index, XLAlignmentHorizontalValues.Center),
+                ("Mã phiếu KT", x => x.Exec.ExecutionNo, null),
+                ("Yêu cầu KT", x => x.Exec.InspectionRequestId.HasValue && reqMap.TryGetValue(x.Exec.InspectionRequestId.Value, out var rn) ? rn : null, null),
+                ("Kế hoạch KT", x => x.Exec.InspectionPlanId.HasValue && planMap.TryGetValue(x.Exec.InspectionPlanId.Value, out var pn) ? pn : null, null),
+                ("Lệnh sản xuất", x => x.Exec.ProductionOrderId.HasValue && poMap.TryGetValue(x.Exec.ProductionOrderId.Value, out var po) ? po : null, null),
+                ("Mã sản phẩm", x => x.Exec.ProductId.HasValue && prodMap.TryGetValue(x.Exec.ProductId.Value, out var pr) ? pr.ProductCode : null, null),
+                ("Tên sản phẩm", x => x.Exec.ProductId.HasValue && prodMap.TryGetValue(x.Exec.ProductId.Value, out var pr) ? pr.ProductName : null, null),
+                ("Số lô", x => x.Exec.LotNo, null),
+                ("Số serial", x => x.Exec.SerialNo, null),
+                ("Loại KT", x => x.Exec.InspectionType switch { 1 => "IQC", 2 => "IPQC", 3 => "OQC", 4 => "FQC", _ => x.Exec.InspectionType.ToString() }, XLAlignmentHorizontalValues.Center),
+                ("Cỡ mẫu", x => x.Exec.SampleSize, XLAlignmentHorizontalValues.Right),
+                ("Bắt đầu", x => x.Exec.StartedAt, XLAlignmentHorizontalValues.Center),
+                ("Hoàn thành", x => x.Exec.CompletedAt, XLAlignmentHorizontalValues.Center),
+                ("Người kiểm tra", x => x.Exec.InspectorId.HasValue && empMap.TryGetValue(x.Exec.InspectorId.Value, out var emp) ? emp : null, null),
+                ("Trạng thái", x => x.Exec.Status switch { 1 => "Chờ thực hiện", 2 => "Đang thực hiện", 3 => "Đạt", 4 => "Không đạt", 5 => "Đạt một phần", 6 => "Đã hủy", _ => x.Exec.Status.ToString() }, XLAlignmentHorizontalValues.Center),
+                ("Ghi chú", x => x.Exec.Remark, null),
+            };
+            QualityExcelExportHelper.AddTableSheet(wb, "Phiếu kiểm tra", execCols, indexedExecs);
+
+            var resultCols = new (string, Func<Entities.InspectionResult, object?>, XLAlignmentHorizontalValues?)[]
+            {
+                ("Mã phiếu KT", r => execNoMap.TryGetValue(r.InspectionExecutionId, out var en) ? en : r.InspectionExecutionId.ToString(), null),
+                ("Chỉ tiêu / Phương pháp KT", r => itemMap.TryGetValue(r.InspectionItemId, out var im) ? im : r.InspectionItemId.ToString(), null),
+                ("Số mẫu", r => r.SampleNo, XLAlignmentHorizontalValues.Center),
+                ("Giá trị thực tế", r => r.ActualValue, null),
+                ("Giá trị số", r => r.NumericValue, XLAlignmentHorizontalValues.Right),
+                ("Giá trị chữ", r => r.TextValue, null),
+                ("Kết quả", r => r.Result switch { 1 => "Chờ đánh giá", 2 => "Đạt", 3 => "Không đạt", 4 => "Không áp dụng", _ => r.Result.ToString() }, XLAlignmentHorizontalValues.Center),
+                ("Lỗi", r => r.DefectId.HasValue && defectMap.TryGetValue(r.DefectId.Value, out var df) ? df : null, null),
+                ("Thời gian KT", r => r.InspectionTime, XLAlignmentHorizontalValues.Center),
+                ("Người kiểm tra", r => r.InspectorId.HasValue && empMap.TryGetValue(r.InspectorId.Value, out var emp) ? emp : null, null),
+                ("Ghi chú", r => r.Remark, null),
+            };
+            QualityExcelExportHelper.AddTableSheet(wb, "Kết quả kiểm tra", resultCols, results);
+
+            return QualityExcelExportHelper.ToBytes(wb);
         }
         private Entities.InspectionResult ToResultEntity(InspectionResultRequest line, ulong id)
         {

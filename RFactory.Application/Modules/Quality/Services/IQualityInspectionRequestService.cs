@@ -16,4 +16,6 @@ public interface IQualityInspectionRequestService
     Task<bool> DeleteAsync(ulong id, CancellationToken ct = default);
     Task<QualityInspectionRequestDto> ChangeStatusAsync(ulong id, int status, string currentUser, CancellationToken ct = default);
     Task<CreateExecutionFromRequestResultDto> CreateExecutionAsync(ulong id, CreateExecutionFromInspectionRequestDto request, string currentUser, CancellationToken ct = default);
+    Task<byte[]> ExportExcelAsync(QualityInspectionRequestFilterDto? filter = null, CancellationToken ct = default);
+    Task<(byte[] Content, string RequestNo)> ExportDetailExcelAsync(ulong id, CancellationToken ct = default);
 }

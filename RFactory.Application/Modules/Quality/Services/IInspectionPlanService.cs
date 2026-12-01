@@ -1,4 +1,4 @@
-﻿using RFactory.Application.Modules.Quality.DTOs;
+using RFactory.Application.Modules.Quality.DTOs;
 using RFactory.Shared.Results;
 using System;
 using System.Collections.Generic;
@@ -32,6 +32,7 @@ namespace RFactory.Application.Modules.Quality.Services
         Task<Result<InspectionExecutionDto>> CreateAsync(InspectionExecutionRequest request, CancellationToken ct = default);
         Task<Result<InspectionExecutionDto>> UpdateAsync(ulong id, InspectionExecutionRequest request, CancellationToken ct = default);
         Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+        Task<byte[]> ExportExcelAsync(ulong? inspectionPlanId = null, ulong? executionId = null, CancellationToken ct = default);
     }
 
     public interface IInspectionResultService

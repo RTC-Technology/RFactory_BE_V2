@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using RFactory.API.Authorization;
@@ -80,6 +80,20 @@ namespace RFactory.API.Controllers.Quality
             }
 
             return Ok(ApiResponseFactory.Success<object?>(null, "Inspection execution deleted."));
+        }
+
+        [HttpGet("export")]
+        [RequirePermission(PermissionCodes.InspectionExecution.View)]
+        public async Task<IActionResult> ExportExcel(
+            [FromQuery] ulong? inspectionPlanId,
+            [FromQuery] ulong? executionId,
+            CancellationToken ct)
+        {
+            var bytes = await _service.ExportExcelAsync(inspectionPlanId, executionId, ct);
+            var fileName = executionId.HasValue
+                ? $"PhieuKiemTra_{executionId.Value}.xlsx"
+                : $"PhieuKiemTraChatLuong_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+            return File(bytes, QualityExcelExportHelper.ExcelContentType, fileName);
         }
     }
 }
