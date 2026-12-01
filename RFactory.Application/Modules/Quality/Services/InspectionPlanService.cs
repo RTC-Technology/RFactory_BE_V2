@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using RFactory.Application.Modules.Quality.DTOs;
 using RFactory.Infrastructure.Persistence;
 using RFactory.Shared.Results;
@@ -205,17 +205,20 @@ namespace RFactory.Application.Modules.Quality.Services
     {
         private readonly IRepository<Entities.InspectionExecution> _repo;
         private readonly IRepository<Entities.InspectionResult> _result;
+        private readonly IRepository<Entities.QualityInspectionRequest> _requestRepo;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
 
         public InspectionExecutionService(
             IRepository<Entities.InspectionExecution> repo,
             IRepository<Entities.InspectionResult> result,
+            IRepository<Entities.QualityInspectionRequest> requestRepo,
             IUnitOfWork unitOfWork,
             IMapper mapper)
         {
             _repo = repo;
             _result = result;
+            _requestRepo = requestRepo;
             _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
@@ -228,10 +231,35 @@ namespace RFactory.Application.Modules.Quality.Services
                 return Result<InspectionExecutionDto>.Failure($"Inspection execution '{request.ExecutionNo}' already exists.");
             }
 
+            Entities.QualityInspectionRequest? qcRequest = null;
+            if (request.InspectionRequestId.HasValue && request.InspectionRequestId.Value > 0)
+            {
+                qcRequest = await _requestRepo.GetById(request.InspectionRequestId.Value, ct);
+                if (qcRequest is null)
+                {
+                    return Result<InspectionExecutionDto>.Failure($"Inspection request #{request.InspectionRequestId.Value} was not found.");
+                }
+                if (qcRequest.Status == 4)
+                {
+                    return Result<InspectionExecutionDto>.Failure($"Cannot create inspection execution for cancelled request '{qcRequest.RequestNo}'.");
+                }
+                if (!qcRequest.AllowMultipleExecutions)
+                {
+                    var activeExisting = await _repo.Where(
+                        e => e.InspectionRequestId == qcRequest.Id && e.Status != 6,
+                        ct);
+                    if (activeExisting.Count > 0)
+                    {
+                        return Result<InspectionExecutionDto>.Failure(
+                            $"Yêu cầu '{qcRequest.RequestNo}' không cho phép kiểm tra nhiều lần và đã có phiếu kiểm tra '{activeExisting[0].ExecutionNo}'.");
+                    }
+                }
+            }
+
             var entity = _mapper.Map<Entities.InspectionExecution>(request);
             var result = request.InspectionResults ?? new List<InspectionResultRequest>();
 
-            return await _unitOfWork.ExecuteAsync(async token =>
+            var saveResult = await _unitOfWork.ExecuteAsync(async token =>
             {
                 await _repo.Add(entity, token);
 
@@ -240,6 +268,15 @@ namespace RFactory.Application.Modules.Quality.Services
 
                 return Result<InspectionExecutionDto>.Success(_mapper.Map<InspectionExecutionDto>(entity));
             }, ct);
+
+            if (!saveResult.Succeeded || saveResult.Data is null) return saveResult;
+
+            if (qcRequest is not null)
+            {
+                await PopulateSuggestedStatusAsync(saveResult.Data, qcRequest, ct);
+            }
+
+            return saveResult;
         }
 
         public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
@@ -264,12 +301,46 @@ namespace RFactory.Application.Modules.Quality.Services
         }
 
         public async Task<List<InspectionExecutionDto>> GetAllAsync(CancellationToken ct = default)
-        => _mapper.Map<List<InspectionExecutionDto>>(await _repo.GetAll(ct));
+        {
+            var executions = await _repo.GetAll(ct);
+            var dtos = _mapper.Map<List<InspectionExecutionDto>>(executions);
+            var reqIds = dtos
+                .Where(d => d.InspectionRequestId.HasValue && d.InspectionRequestId.Value > 0)
+                .Select(d => d.InspectionRequestId!.Value)
+                .Distinct()
+                .ToHashSet();
+
+            if (reqIds.Count > 0)
+            {
+                var reqs = await _requestRepo.Where(r => reqIds.Contains(r.Id), ct);
+                var reqMap = reqs.ToDictionary(r => r.Id, r => r.RequestNo);
+                foreach (var dto in dtos)
+                {
+                    if (dto.InspectionRequestId.HasValue && reqMap.TryGetValue(dto.InspectionRequestId.Value, out var reqNo))
+                    {
+                        dto.InspectionRequestNo = reqNo;
+                    }
+                }
+            }
+
+            return dtos;
+        }
 
         public async Task<InspectionExecutionDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
         {
             var entity = await _repo.GetById(id, ct);
-            return entity is null ? null : _mapper.Map<InspectionExecutionDto>(entity);
+            if (entity is null) return null;
+
+            var dto = _mapper.Map<InspectionExecutionDto>(entity);
+            if (entity.InspectionRequestId.HasValue && entity.InspectionRequestId.Value > 0)
+            {
+                var req = await _requestRepo.GetById(entity.InspectionRequestId.Value, ct);
+                if (req is not null)
+                {
+                    dto.InspectionRequestNo = req.RequestNo;
+                }
+            }
+            return dto;
         }
 
         public async Task<Result<InspectionExecutionDto>> UpdateAsync(ulong id, InspectionExecutionRequest request, CancellationToken ct = default)
@@ -305,7 +376,7 @@ namespace RFactory.Application.Modules.Quality.Services
 
             _mapper.Map(request, entity);
 
-            return await _unitOfWork.ExecuteAsync(async token =>
+            var updateResult = await _unitOfWork.ExecuteAsync(async token =>
             {
                 await _repo.Update(entity, token);
 
@@ -327,6 +398,31 @@ namespace RFactory.Application.Modules.Quality.Services
 
                 return Result<InspectionExecutionDto>.Success(_mapper.Map<InspectionExecutionDto>(entity));
             }, ct);
+
+            if (!updateResult.Succeeded || updateResult.Data is null) return updateResult;
+
+            if (entity.InspectionRequestId.HasValue && entity.InspectionRequestId.Value > 0)
+            {
+                var qcRequest = await _requestRepo.GetById(entity.InspectionRequestId.Value, ct);
+                if (qcRequest is not null)
+                {
+                    await PopulateSuggestedStatusAsync(updateResult.Data, qcRequest, ct);
+                }
+            }
+
+            return updateResult;
+        }
+
+        private async Task PopulateSuggestedStatusAsync(
+            InspectionExecutionDto dto,
+            Entities.QualityInspectionRequest qcRequest,
+            CancellationToken ct)
+        {
+            dto.InspectionRequestNo = qcRequest.RequestNo;
+            var linkedExecutions = await _repo.Where(e => e.InspectionRequestId == qcRequest.Id, ct);
+            var (suggested, reason) = QualityInspectionRequestService.EvaluateSuggestedStatus(qcRequest.Status, linkedExecutions);
+            dto.SuggestedRequestStatus = suggested;
+            dto.SuggestedRequestStatusReason = reason;
         }
         private Entities.InspectionResult ToResultEntity(InspectionResultRequest line, ulong id)
         {

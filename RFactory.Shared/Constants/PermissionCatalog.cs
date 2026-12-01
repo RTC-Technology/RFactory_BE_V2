@@ -224,6 +224,13 @@ public static class PermissionCatalog
             new(PermissionCodes.Settings.View, "Xem cài đặt hệ thống"),
             new(PermissionCodes.Settings.Edit, "Sửa cài đặt hệ thống"),
         }),
+        new("inspection-request", "Yêu cầu kiểm tra chất lượng", new PermissionSpec[]
+        {
+            new(PermissionCodes.InspectionRequest.View,   "Xem yêu cầu kiểm tra chất lượng"),
+            new(PermissionCodes.InspectionRequest.Add,    "Thêm yêu cầu kiểm tra chất lượng"),
+            new(PermissionCodes.InspectionRequest.Edit,   "Sửa yêu cầu kiểm tra chất lượng"),
+            new(PermissionCodes.InspectionRequest.Delete, "Xóa yêu cầu kiểm tra chất lượng"),
+        }),
     };
 
     /// <summary>Every code in the catalogue, flattened.</summary>

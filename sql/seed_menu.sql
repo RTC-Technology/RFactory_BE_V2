@@ -22,6 +22,7 @@ VALUES
     (7, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Mua hàng & NCC',        NULL,          'cart',       7, NULL, NULL),
     (8, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Nhân sự & Kỹ năng',     NULL,          'users',      8, NULL, NULL),
     (9, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Cài đặt nhà máy',       NULL,          'settings',   9, NULL, NULL),
+    (10, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Kiểm tra chất lượng',  NULL,          'check',      10, NULL, NULL),
 
     -- ── Quản lý hệ thống (ParentId = 2) ──────────────────────
     (101, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Người dùng & Tổ chức', '/users',          'users',      1, 2, NULL),
@@ -66,7 +67,15 @@ VALUES
     (901, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Cài đặt chung',        '/settings',          'settings',  1, 9, NULL),
     (902, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Cơ cấu nhà máy',      '/factory-structure', 'workspace', 2, 9, NULL),
     (903, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Dây chuyền sản xuất', '/lines',             'workspace', 3, 9, NULL),
-    (904, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Ca làm việc & Nghỉ',  '/shifts',            'calendar',  4, 9, NULL)
+    (904, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Ca làm việc & Nghỉ',  '/shifts',            'calendar',  4, 9, NULL),
+
+    -- ── Kiểm tra chất lượng (ParentId = 10) ──────────────────
+    (1001, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Yêu cầu kiểm tra',    '/inspection-request',   'analytics', 1, 10, NULL),
+    (1002, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Phiếu kiểm tra',      '/inspection-execution', 'data',      2, 10, NULL),
+    (1003, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Kế hoạch kiểm tra',   '/inspection-plan',      'calendar',  3, 10, NULL),
+    (1004, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Quy cách chất lượng', '/quality-spec',         'workspace', 4, 10, NULL),
+    (1005, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Phương án lấy mẫu',   '/sampling-plan',        'management',5, 10, NULL),
+    (1006, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Danh mục lỗi',        '/defect',               'about',     6, 10, NULL)
 ON DUPLICATE KEY UPDATE
     Name = VALUES(Name),
     Url = VALUES(Url),

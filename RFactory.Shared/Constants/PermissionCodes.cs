@@ -845,4 +845,12 @@ public static class PermissionCodes
         public const string Delete = "production-request-item.delete";
         public const string Approve = "production-request-item.approve";
     }
+
+    public static class InspectionRequest
+    {
+        public const string View = "inspection-request.view";
+        public const string Add = "inspection-request.add";
+        public const string Edit = "inspection-request.edit";
+        public const string Delete = "inspection-request.delete";
+    }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -115,6 +115,16 @@ namespace RFactory.Application.Modules.Quality.DTOs
         /// Lệnh sản xuất
         /// </summary>
         public ulong? ProductionOrderId { get; set; }
+
+        public ulong? InspectionRequestId { get; set; }
+
+        public string? InspectionRequestNo { get; set; }
+
+        public ulong? ProductionOrderOperationId { get; set; }
+
+        public int? SuggestedRequestStatus { get; set; }
+
+        public string? SuggestedRequestStatusReason { get; set; }
 
         public int InspectionType { get; set; }
 
@@ -250,6 +260,10 @@ namespace RFactory.Application.Modules.Quality.DTOs
         /// Lệnh sản xuất
         /// </summary>
         public ulong? ProductionOrderId { get; set; }
+
+        public ulong? InspectionRequestId { get; set; }
+
+        public ulong? ProductionOrderOperationId { get; set; }
 
         public int InspectionType { get; set; }
 
