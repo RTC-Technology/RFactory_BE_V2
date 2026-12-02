@@ -220,7 +220,14 @@ public static class DependencyInjection
 
         services.AddScoped<IProductionPlanMaterialService, ProductionPlanMaterialService>();
         services.AddScoped<IProductionPlanMaterialBalanceService, ProductionPlanMaterialBalanceService>();
+        services.AddScoped<IProductionPlanMaterialSourceService, ProductionPlanMaterialSourceService>();
+
         services.AddScoped<IProductionPlanBomService, ProductionPlanBomService>();
+
+        services.AddScoped<IProductionPlanMaterialReservationService, ProductionPlanMaterialReservationService>();
+        services.AddScoped<IProductionPlanMaterialReservationDetailService, ProductionPlanMaterialReservationDetailService>();
+
+        services.AddScoped<IInventoryReservationService, InventoryReservationService>();
 
         return services;
     }

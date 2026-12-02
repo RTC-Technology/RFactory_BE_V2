@@ -135,6 +135,71 @@ namespace RFactory.Application.Modules.Inventory.DTOs
         public DateTime? TransactionDate { get; set; }
     }
 
+    public  class InventoryReservationDto
+    {
+        /// <summary>
+        /// Primary Key
+        /// </summary>
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        public long? ProductId { get; set; }
+
+        public long? WarehouseId { get; set; }
+
+        public long? InventoryLotId { get; set; }
+
+        public decimal? Quantity { get; set; }
+
+        public string ReferenceType { get; set; }
+
+        public long? ReferenceId { get; set; }
+
+        public string Status { get; set; }
+    }
+    public  class InventoryReservationRequest
+    {
+        public ulong Id { get; set; }
+
+        public long? ProductId { get; set; }
+
+        public long? WarehouseId { get; set; }
+
+        public long? InventoryLotId { get; set; }
+
+        public decimal? Quantity { get; set; }
+
+        public string? ReferenceType { get; set; }
+
+        public long? ReferenceId { get; set; }
+
+        public string? Status { get; set; }
+    }
+
+    public class InventoryReservationReleaseInfo
+    {
+        public ulong Id { get; set; }
+        public ulong InventoryLotId { get; set; }
+        public decimal Quantity { get; set; }
+        public string Status { get; set; } = string.Empty;
+    }
+
+    public class InventoryReleaseStockInfo
+    {
+        public ulong Id { get; set; }
+        public decimal ReservedQuantity { get; set; }
+        public decimal AvailableQuantity { get; set; }
+    }
+
     /// <summary>
     /// Inventory transaction type.
     /// </summary>
@@ -248,5 +313,10 @@ namespace RFactory.Application.Modules.Inventory.DTOs
         /// Cập nhật thông tin sản phẩm
         /// </summary>
         Remove = 3
+    }
+
+    public enum InventoryReservationReferenceType
+    {
+        PRODUCTION_PLAN_MATERIAL,
     }
 }

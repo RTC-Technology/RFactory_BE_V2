@@ -20,6 +20,9 @@ namespace RFactory.Application.Modules.Production.Mappings
             CreateMap<Entities.ProductionPlanDemand, ProductionPlanDemandDto>();
             CreateMap<Entities.ProductionPlanCalculation, ProductionPlanCalculationDto>();
 
+            CreateMap<Entities.ProductionPlanMaterialReservation, ProductionPlanMaterialReservationDto>();
+            CreateMap<Entities.ProductionPlanMaterialReservationDetail, ProductionPlanMaterialReservationDetailDto>();
+
             CreateMap<Entities.ProductionPlanMaterial, ProductionPlanMaterialDto>();
             CreateMap<Entities.ProductionPlanMaterialBalance, ProductionPlanMaterialBalanceDto>();
             CreateMap<Entities.ProductionPlanMaterialSource, ProductionPlanMaterialSourceDto>();
@@ -35,6 +38,9 @@ namespace RFactory.Application.Modules.Production.Mappings
             CreateMap<ProductionPlanMaterialBalanceDto, Entities.ProductionPlanMaterialBalance>();
             CreateMap<ProductionPlanMaterialSourceDto, Entities.ProductionPlanMaterialSource>();
 
+            CreateMap<ProductionPlanMaterialReservationDto, Entities.ProductionPlanMaterialReservation>();
+            CreateMap<ProductionPlanMaterialReservationDetailDto, Entities.ProductionPlanMaterialReservationDetail>();
+
             CreateMap<ProductionPlanDetailRequest, Entities.ProductionPlanDetail>()
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.ProductionPlanId, opt => opt.Ignore());
@@ -48,6 +54,11 @@ namespace RFactory.Application.Modules.Production.Mappings
             CreateMap<ProductionPlanMaterialRequest, Entities.ProductionPlanMaterial>();
             CreateMap<ProductionPlanMaterialBalanceRequest, Entities.ProductionPlanMaterialBalance>();
             CreateMap<ProductionPlanMaterialSourceRequest, Entities.ProductionPlanMaterialSource>();
+
+            CreateMap<ProductionPlanMaterialReservationRequest, Entities.ProductionPlanMaterialReservation>();
+            CreateMap<ProductionPlanMaterialReservationDetailRequest, Entities.ProductionPlanMaterialReservationDetail>()
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.ProductionPlanMaterialReservationId, opt => opt.Ignore());
         }
     }
 }

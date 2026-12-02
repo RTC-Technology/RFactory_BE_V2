@@ -192,6 +192,10 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<ProductionPlanMaterialBalance> ProductionPlanMaterialBalances { get; set; }
 
+    public virtual DbSet<ProductionPlanMaterialReservation> ProductionPlanMaterialReservations { get; set; }
+
+    public virtual DbSet<ProductionPlanMaterialReservationDetail> ProductionPlanMaterialReservationDetails { get; set; }
+
     public virtual DbSet<ProductionPlanMaterialSource> ProductionPlanMaterialSources { get; set; }
 
     public virtual DbSet<ProductionRequest> ProductionRequests { get; set; }
@@ -3631,6 +3635,65 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
             entity.Property(e => e.WarehouseId).HasComment("Warehouse ID within the production plan factory");
+        });
+
+        modelBuilder.Entity<ProductionPlanMaterialReservation>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("production_plan_material_reservation", tb => tb.HasComment("Production plan material reservation"));
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.CalculationGroupId, "UX_CalculationGroupId").IsUnique();
+
+            entity.HasIndex(e => e.ReservationNo, "UX_ReservationNo").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.ReservationDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.ReservationNo)
+                .IsRequired()
+                .HasMaxLength(50);
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1: Draft; \n2: PartiallyReserved; \n3: Reserved; \n4: PartiallyReleased; 5: Released; 6: Cancelled");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionPlanMaterialReservationDetail>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("production_plan_material_reservation_detail", tb => tb.HasComment("Production plan material reservation details"));
+
+            entity.HasIndex(e => e.InventoryReservationId, "IX_InventoryReservationId");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionPlanMaterialId, "IX_ProductionPlanMaterialId");
+
+            entity.HasIndex(e => new { e.ProductionPlanMaterialReservationId, e.ProductionPlanMaterialId, e.InventoryLotId }, "UX_Reservation_Material_Lot").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.ReleasedQty).HasPrecision(18, 6);
+            entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.RequestedQty).HasPrecision(18, 6);
+            entity.Property(e => e.ReservedQty).HasPrecision(18, 6);
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1: Reserved\n; 2: PartiallyReleased; 3: Released: \n4: Cancelled");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<ProductionPlanMaterialSource>(entity =>

@@ -1,11 +1,13 @@
 ﻿using RFactory.Application.Modules.Production.DTOs;
-using RFactory.Infrastructure.Entities;
 using RFactory.Shared.Results;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+
+
+using Entities = RFactory.Infrastructure.Entities;
 
 namespace RFactory.Application.Modules.Production.Services
 {
@@ -45,9 +47,9 @@ namespace RFactory.Application.Modules.Production.Services
         Task<Result<ProductionPlanCalculationDto>> UpdateAsync(ulong id, ProductionPlanCalculationRequest request, CancellationToken ct = default);
         Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 
-        Task<Result> CompleteCalculationAsync(ProductionPlanCalculation calculation, CancellationToken ct = default);
-        Task<Result> FailCalculationAsync(ProductionPlanCalculation calculation, string errorMessage, CancellationToken ct = default);
-        Task<Result> SupersedeCalculationAsync(ProductionPlanCalculation calculation, string errorMessage, CancellationToken ct = default);
+        Task<Result> CompleteCalculationAsync(Entities.ProductionPlanCalculation calculation, CancellationToken ct = default);
+        Task<Result> FailCalculationAsync(Entities.ProductionPlanCalculation calculation, string errorMessage, CancellationToken ct = default);
+        Task<Result> SupersedeCalculationAsync(Entities.ProductionPlanCalculation calculation, string errorMessage, CancellationToken ct = default);
         Task<Result<ProductionPlanCalculationDto>> CalculateAsync(ProductionPlanCalculationRequest cal, CancellationToken ct = default);
         Task<Result<List<ProductionPlanCalculationDto>>> CalculateBatchAsync(List<ProductionPlanCalculationRequest> cals, CancellationToken ct = default);
     }
@@ -61,7 +63,7 @@ namespace RFactory.Application.Modules.Production.Services
         Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 
         Task<Result<List<ProductionPlanInventoryBalanceDto>>> GetFinishedGoodsBalanceAsync(ulong factoryId, List<ulong> productIds, CancellationToken ct = default);
-        Task<Result> CalculateAsync(ProductionPlan plan, ulong calculationId, List<ProductionPlanDetail> details, CancellationToken ct = default);
+        Task<Result> CalculateAsync(Entities.ProductionPlan plan, ulong calculationId, List<Entities.ProductionPlanDetail> details, CancellationToken ct = default);
         Task<Result> CalculateBatchAsync(List<ProductionPlanCalculationItem> calItems, List<ProductionPlanInventoryBalanceDto> inventoryBalances, CancellationToken ct = default);
     }
 
@@ -108,8 +110,51 @@ namespace RFactory.Application.Modules.Production.Services
             CancellationToken ct = default);
     }
 
+    public interface IProductionPlanMaterialReservationService
+    {
+        Task<List<ProductionPlanMaterialReservationDto>> GetAllAsync(CancellationToken ct = default);
+        Task<ProductionPlanMaterialReservationDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialReservationDto>> CreateAsync(ProductionPlanMaterialReservationRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialReservationDto>> UpdateAsync(ulong id, ProductionPlanMaterialReservationRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+        Task<Result<ProductionPlanMaterialReservationDto>> ReserveBatchAsync(ProductionPlanMaterialReservationRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialReservationDto>> GetByGroupAsync(ulong calculationGroupId, CancellationToken ct = default);
+        Task<Result<bool>> ReleaseAsync(ulong reservationDetailId, decimal quantity, CancellationToken ct = default);
+    }
+
+    public interface IProductionPlanMaterialReservationDetailService
+    {
+        Task<List<ProductionPlanMaterialReservationDetailDto>> GetAllAsync(CancellationToken ct = default);
+        Task<ProductionPlanMaterialReservationDetailDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialReservationDetailDto>> CreateAsync(ProductionPlanMaterialReservationDetailRequest request, CancellationToken ct = default);
+        Task<Result<ProductionPlanMaterialReservationDetailDto>> UpdateAsync(ulong id, ProductionPlanMaterialReservationDetailRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+    }
+
     //public interface IProductionPlanMaterialInventoryService
     //{
-    //    Task<Result<List<ProductionPlanMaterialInventoryDto>>> GetMaterialBalanceAsync(ulong factoryId, List<ulong> productIds, CancellationToken ct = default);
+    //    Task<Result<List<InventoryAvailableLotDto>>> GetAvailableLotsAsync(ulong factoryId, ulong productId, ulong unitId, CancellationToken ct = default);
+    //}
+
+    //public interface IProductionPlanMaterialReservationRepository
+    //{
+    //    Task<Entities.ProductionPlanMaterialReservation?> GetByGroupAsync(ulong calculationGroupId, CancellationToken ct = default);
+
+    //    Task<List<Entities.ProductionPlanMaterial>> GetMaterialsByGroupAsync(ulong calculationGroupId, CancellationToken ct = default);
+
+    //    Task<Entities.ProductionPlanMaterialReservationDetail?> GetDetailByIdAsync(ulong detailId, CancellationToken ct = default);
+
+    //    Task<List<Entities.ProductionPlanMaterialReservationDetail>> GetDetailsByReservationIdAsync(ulong reservationId, CancellationToken ct = default);
+
+    //    Task AddHeaderAsync(Entities.ProductionPlanMaterialReservation entity, CancellationToken ct = default);
+
+    //    Task AddDetailAsync(Entities.ProductionPlanMaterialReservationDetail entity, CancellationToken ct = default);
+
+    //    Task UpdateHeaderAsync(Entities.ProductionPlanMaterialReservation entity, CancellationToken ct = default);
+
+    //    Task UpdateDetailAsync(Entities.ProductionPlanMaterialReservationDetail entity, CancellationToken ct = default);
+
+    //    Task SaveChangesAsync(CancellationToken ct = default);
     //}
 }

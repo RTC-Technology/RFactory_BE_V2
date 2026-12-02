@@ -290,6 +290,13 @@ public static class PermissionCodes
         public const string Edit = "inventory-transaction.edit";
         public const string Delete = "inventory-transaction.delete";
     }
+    public static class InventoryReservations
+    {
+        public const string View = "inventory-reservations.view";
+        public const string Add = "inventory-reservations.add";
+        public const string Edit = "inventory-reservations.edit";
+        public const string Delete = "inventory-reservations.delete";
+    }
     public static class PurchaseOrder
     {
         public const string View = "purchase-order.view";
@@ -876,6 +883,54 @@ public static class PermissionCodes
         public const string Add = "production-plan-calculation.add";
         public const string Edit = "production-plan-calculation.edit";
         public const string Delete = "production-plan-calculation.delete";
-        public const string Approve = "production-plan-calculation.approve";
+        public const string Execute = "production-plan-calculation.execute";
+    }
+    public static class ProductionPlanFgBalance
+    {
+        public const string View = "production-plan-fg-balance.view";
+        public const string Add = "production-plan-fg-balance.add";
+        public const string Edit = "production-plan-fg-balance.edit";
+        public const string Delete = "production-plan-fg-balance.delete";
+        public const string Execute = "production-plan-fg-balance.execute";
+    }
+    public static class ProductionPlanMaterial
+    {
+        public const string View = "production-plan-material.view";
+        public const string Add = "production-plan-material.add";
+        public const string Edit = "production-plan-material.edit";
+        public const string Delete = "production-plan-material.delete";
+        public const string Execute = "production-plan-material.execute";
+    }
+    public static class ProductionPlanMaterialBalance
+    {
+        public const string View = "production-plan-material-balance.view";
+        public const string Add = "production-plan-material-balance.add";
+        public const string Edit = "production-plan-material-balance.edit";
+        public const string Delete = "production-plan-material-balance.delete";
+        public const string Execute = "production-plan-material-balance.execute";
+    }
+    public static class ProductionPlanMaterialSource
+    {
+        public const string View = "production-plan-material-source.view";
+        public const string Add = "production-plan-material-source.add";
+        public const string Edit = "production-plan-material-source.edit";
+        public const string Delete = "production-plan-material-source.delete";
+        public const string Execute = "production-plan-material-balance.execute";
+    }
+    public static class ProductionPlanMaterialReservation
+    {
+        public const string View = "production-plan-material-reservation.view";
+        public const string Add = "production-plan-material-reservation.add";
+        public const string Edit = "production-plan-material-reservation.edit";
+        public const string Delete = "production-plan-material-reservation.delete";
+        public const string Reserve = "production-plan-material-reservation.reserve";
+    }
+    public static class ProductionPlanMaterialReservationDetail
+    {
+        public const string View = "production-plan-material-reservation-detail.view";
+        public const string Add = "production-plan-material-reservation-detail.add";
+        public const string Edit = "production-plan-material-reservation-detail.edit";
+        public const string Delete = "production-plan-material-reservation-detail.delete";
+        public const string Reserve = "production-plan-material-reservation-detail.reserve";
     }
 }

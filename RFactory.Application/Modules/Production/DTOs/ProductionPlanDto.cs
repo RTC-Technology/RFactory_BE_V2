@@ -298,6 +298,7 @@ namespace RFactory.Application.Modules.Production.DTOs
         /// Calculation note or error description
         /// </summary>
         public string Remark { get; set; }
+        public ulong? CalculationGroupId { get; set; }
     }
 
     public class ProductionPlanFgBalanceDto
@@ -608,6 +609,87 @@ namespace RFactory.Application.Modules.Production.DTOs
 
         public decimal? ParentRequiredQty { get; set; }
     }
+
+    public partial class ProductionPlanMaterialReservationDto
+    {
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        public string ReservationNo { get; set; }
+
+        public ulong CalculationGroupId { get; set; }
+
+        public DateTime ReservationDate { get; set; }
+
+        /// <summary>
+        /// 1: Draft; 
+        /// 2: PartiallyReserved; 
+        /// 3: Reserved; 
+        /// 4: PartiallyReleased; 5: Released; 6: Cancelled
+        /// </summary>
+        public int Status { get; set; }
+
+        public string Remark { get; set; }
+
+        public decimal TotalRequestedQty { get; set; }
+        public decimal TotalReservedQty { get; set; }
+        public decimal TotalReleasedQty { get; set; }
+
+        public List<ProductionPlanMaterialReservationDetailDto> Details { get; set; } = new();
+    }
+
+    public partial class ProductionPlanMaterialReservationDetailDto
+    {
+        public ulong Id { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
+        public string CreatedBy { get; set; }
+
+        public DateTime? UpdatedDate { get; set; }
+
+        public string UpdatedBy { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        public ulong ProductionPlanMaterialReservationId { get; set; }
+
+        public ulong ProductionPlanMaterialId { get; set; }
+
+        public ulong? InventoryReservationId { get; set; }
+
+        public ulong InventoryLotId { get; set; }
+
+        public ulong WarehouseId { get; set; }
+
+        public ulong ProductId { get; set; }
+
+        public decimal RequestedQty { get; set; }
+
+        public decimal ReservedQty { get; set; }
+
+        public decimal ReleasedQty { get; set; }
+
+        public decimal ActiveReservedQty => Math.Max(0, ReservedQty - ReleasedQty);
+
+        /// <summary>
+        /// 1: Reserved
+        /// ; 2: PartiallyReleased; 3: Released: 
+        /// 4: Cancelled
+        /// </summary>
+        public int Status { get; set; }
+
+        public string Remark { get; set; }
+    }
     #endregion
 
     #region Request
@@ -676,6 +758,7 @@ namespace RFactory.Application.Modules.Production.DTOs
         public string? BomversionInfo { get; set; }
         public DateTime? InventorySnapshotDate { get; set; }
         public string? Remark { get; set; }
+        public ulong? CalculationGroupId { get; set; }
     }
 
     public partial class ProductionPlanFgBalanceRequest
@@ -749,6 +832,46 @@ namespace RFactory.Application.Modules.Production.DTOs
         public decimal? FixedScrapQty { get; set; }
         public decimal? ParentRequiredQty { get; set; }
     }
+
+    public partial class ProductionPlanMaterialReservationRequest
+    {
+
+        public string? ReservationNo { get; set; }
+
+        public ulong CalculationGroupId { get; set; }
+
+        public DateTime? ReservationDate { get; set; }
+        public int? Status { get; set; }
+
+        public string? Remark { get; set; }
+        public List<ProductionPlanMaterialReservationDetailRequest>? ProductionPlanMaterialReservationDetails { get; set; }
+    }
+
+    public partial class ProductionPlanMaterialReservationDetailRequest
+    {
+        public ulong Id { get; set; }
+
+        public ulong ProductionPlanMaterialReservationId { get; set; }
+
+        public ulong ProductionPlanMaterialId { get; set; }
+
+        public ulong? InventoryReservationId { get; set; }
+
+        public ulong InventoryLotId { get; set; }
+
+        public ulong WarehouseId { get; set; }
+
+        public ulong ProductId { get; set; }
+
+        public decimal RequestedQty { get; set; }
+
+        public decimal ReservedQty { get; set; }
+
+        public decimal ReleasedQty { get; set; }
+        public int Status { get; set; }
+
+        public string? Remark { get; set; }
+    }
     #endregion
 
     #region ENUM
@@ -781,6 +904,24 @@ namespace RFactory.Application.Modules.Production.DTOs
         Reserved = 5,
         PartiallyIssued = 6,
         FullyIssued = 7
+    }
+
+    public enum ProductionPlanMaterialReservationStatus
+    {
+        Draft = 1,
+        PartiallyReserved = 2,
+        Reserved = 3,
+        PartiallyReleased = 4,
+        Released = 5,
+        Cancelled = 6
+    }
+
+    public enum ProductionPlanMaterialReservationDetailStatus
+    {
+        Reserved = 1,
+        PartiallyReleased = 2,
+        Released = 3,
+        Cancelled = 4
     }
     #endregion
 
@@ -849,6 +990,7 @@ namespace RFactory.Application.Modules.Production.DTOs
         public ulong ProductId { get; set; }
         public ulong UnitId { get; set; }
         public ulong WarehouseId { get; set; }
+        public ulong InventoryLotId { get; set; }
 
         public decimal OnHandQty { get; set; }
         public decimal ReservedQty { get; set; }
@@ -929,6 +1071,20 @@ namespace RFactory.Application.Modules.Production.DTOs
         public ulong UnitId { get; set; }
 
         public bool HasBom { get; set; }
+    }
+
+    public class InventoryAvailableLotDto
+    {
+        public ulong InventoryLotId { get; set; }
+
+        public ulong ProductId { get; set; }
+        public ulong WarehouseId { get; set; }
+
+        public decimal OnHandQty { get; set; }
+        public decimal ReservedQty { get; set; }
+        public decimal BlockedQty { get; set; }
+
+        public decimal AvailableQty => Math.Max(0, OnHandQty - ReservedQty - BlockedQty);
     }
     #endregion
 }

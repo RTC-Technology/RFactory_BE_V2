@@ -9,7 +9,7 @@ using RFactory.Shared.Constants;
 
 namespace RFactory.API.Controllers.Production
 {
-    [Route("api/production/calculation")]
+    [Route("api/production-plan/calculation")]
     [ApiController]
     [Authorize]
 
@@ -91,7 +91,7 @@ namespace RFactory.API.Controllers.Production
         }
 
         [HttpPost("execute")]
-        [RequirePermission(PermissionCodes.ProductionPlanCalculation.Add)]
+        [RequirePermission(PermissionCodes.ProductionPlanCalculation.Execute)]
         public async Task<ActionResult<ApiResponse<ProductionPlanCalculationDto>>> Calculate(List<ProductionPlanCalculationRequest> requests, CancellationToken ct)
         {
             try

@@ -9,7 +9,7 @@ using RFactory.Shared.Constants;
 
 namespace RFactory.API.Controllers.Production
 {
-    [Route("api/production/plan/details")]
+    [Route("api/production-plan/details")]
     [ApiController]
     [Authorize]
     public class ProductionPlanDetailController : ControllerBase

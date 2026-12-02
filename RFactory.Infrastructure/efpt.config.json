@@ -375,6 +375,14 @@
          "ObjectType": 0
       },
       {
+         "Name": "production_plan_material_reservation",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_reservation_detail",
+         "ObjectType": 0
+      },
+      {
          "Name": "production_plan_material_source",
          "ObjectType": 0
       },

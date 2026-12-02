@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using RFactory.Application.Modules.Inventory.DTOs;
+using RFactory.Application.Modules.Inventory.Services;
 using RFactory.Application.Modules.Production.DTOs;
 using RFactory.Infrastructure.Dapper;
 using RFactory.Infrastructure.Entities;
@@ -1544,6 +1545,54 @@ namespace RFactory.Application.Modules.Production.Services
         }
     }
 
+    public class ProductionPlanMaterialSourceService : IProductionPlanMaterialSourceService
+    {
+        private readonly IRepository<Entities.ProductionPlanMaterialSource> _repository;
+        private readonly IMapper _mapper;
+
+        public ProductionPlanMaterialSourceService(
+            IRepository<Entities.ProductionPlanMaterialSource> repository,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<ProductionPlanMaterialSourceDto>> CreateAsync(ProductionPlanMaterialSourceRequest request, CancellationToken ct = default)
+        {
+            var entity = _mapper.Map<Entities.ProductionPlanMaterialSource>(request);
+            await _repository.Add(entity, ct);
+            return Result<ProductionPlanMaterialSourceDto>.Success(_mapper.Map<ProductionPlanMaterialSourceDto>(entity));
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var deleted = await _repository.DeleteById(id, ct);
+            return deleted ? Result.Success() : Result.Failure($"Production plan material source {id} was not found.");
+        }
+
+        public async Task<List<ProductionPlanMaterialSourceDto>> GetAllAsync(CancellationToken ct = default)
+         => _mapper.Map<List<ProductionPlanMaterialSourceDto>>(await _repository.GetAll(ct));
+        public async Task<ProductionPlanMaterialSourceDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<ProductionPlanMaterialSourceDto>(entity);
+        }
+
+        public async Task<Result<ProductionPlanMaterialSourceDto>> UpdateAsync(ulong id, ProductionPlanMaterialSourceRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<ProductionPlanMaterialSourceDto>.Failure($"Production plan material source {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<ProductionPlanMaterialSourceDto>.Success(_mapper.Map<ProductionPlanMaterialSourceDto>(entity));
+        }
+    }
+
     public class ProductionPlanMaterialBalanceService : IProductionPlanMaterialBalanceService
     {
         private readonly IRepository<Entities.ProductionPlanMaterialBalance> _repository;
@@ -1968,6 +2017,460 @@ namespace RFactory.Application.Modules.Production.Services
             {
                 currentPath.Remove(productId);
             }
+        }
+    }
+
+    public class ProductionPlanMaterialReservationService : IProductionPlanMaterialReservationService
+    {
+        private readonly IRepository<Entities.ProductionPlanMaterialReservation> _repository;
+        private readonly IRepository<Entities.ProductionPlanMaterialReservationDetail> _detailRepository;
+
+        private readonly IRepository<Entities.ProductionPlanMaterial> _materialRepository;
+
+        private readonly IInventoryReservationService _inventoryReservationRepository;
+        private readonly IProductionPlanFgBalanceService _fgBalanceService;
+
+        private readonly IMapper _mapper;
+
+        public ProductionPlanMaterialReservationService(
+            IRepository<Entities.ProductionPlanMaterialReservation> repository,
+            IRepository<Entities.ProductionPlanMaterialReservationDetail> detailRepository,
+            IRepository<Entities.ProductionPlanMaterial> materialRepository,
+            IInventoryReservationService inventoryReservationRepository,
+            IProductionPlanFgBalanceService fgBalanceService,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _detailRepository = detailRepository;
+            _materialRepository = materialRepository;
+            _inventoryReservationRepository = inventoryReservationRepository;
+            _fgBalanceService = fgBalanceService;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<ProductionPlanMaterialReservationDto>> CreateAsync(ProductionPlanMaterialReservationRequest request, CancellationToken ct = default)
+        {
+            var entity = _mapper.Map<Entities.ProductionPlanMaterialReservation>(request);
+            await _repository.Add(entity, ct);
+            return Result<ProductionPlanMaterialReservationDto>.Success(_mapper.Map<ProductionPlanMaterialReservationDto>(entity));
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var deleted = await _repository.DeleteById(id, ct);
+            return deleted ? Result.Success() : Result.Failure($"Production plan material reservation {id} was not found.");
+        }
+
+        public async Task<List<ProductionPlanMaterialReservationDto>> GetAllAsync(CancellationToken ct = default)
+         => _mapper.Map<List<ProductionPlanMaterialReservationDto>>(await _repository.GetAll(ct));
+
+        public async Task<Result<ProductionPlanMaterialReservationDto>> GetByGroupAsync(ulong calculationGroupId, CancellationToken ct = default)
+        {
+            try
+            {
+                //var header = await _repository.GetByGroupAsync(calculationGroupId, ct);
+                var reservation = await _repository.FirstOrDefault(x => x.CalculationGroupId == calculationGroupId, ct);
+
+                if (reservation == null) return Result<ProductionPlanMaterialReservationDto>.Failure("CalculationGroup chưa có Reservation.");
+
+                //var details = await _repository.GetDetailsByReservationIdAsync(header.Id, ct);
+                var details = await _detailRepository.Where(x => x.ProductionPlanMaterialReservationId == reservation.Id, ct);
+
+                return Result<ProductionPlanMaterialReservationDto>.Success(MapToDto(reservation, details));
+            }
+            catch (Exception ex)
+            {
+                return Result<ProductionPlanMaterialReservationDto>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<ProductionPlanMaterialReservationDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<ProductionPlanMaterialReservationDto>(entity);
+        }
+
+        public async Task<Result<bool>> ReleaseAsync(ulong reservationDetailId, decimal quantity, CancellationToken ct = default)
+        {
+            try
+            {
+                if (quantity <= 0) return Result<bool>.Failure("Số lượng nhả phải lớn hơn 0.");
+
+
+                //var detail = await _repository.GetDetailByIdAsync(reservationDetailId, ct);
+                var detail = await _detailRepository.GetById(reservationDetailId, ct);
+
+                if (detail == null || detail.IsDeleted)
+                {
+                    return Result<bool>.Failure("Không tìm thấy Reservation Detail.");
+                }
+
+                if (!detail.InventoryReservationId.HasValue)
+                {
+                    return Result<bool>.Failure("Detail không liên kết với Inventory Reservation.");
+                }
+
+                var activeQty = detail.ReservedQty - detail.ReleasedQty;
+
+                if (activeQty <= 0) return Result<bool>.Failure("Reservation này đã được nhả hết.");
+
+
+                if (quantity > activeQty)
+                {
+                    return Result<bool>.Failure($"Số lượng nhả vượt quá số lượng đang giữ. " + $"Số lượng có thể nhả: {activeQty}.");
+                }
+
+                // Nhả tồn kho thông qua module Inventory.
+                var releaseResult = await _inventoryReservationRepository.ReleaseReservationAsync(detail.InventoryReservationId.Value, quantity, ct);
+
+                if (!releaseResult.Succeeded) return Result<bool>.Failure(releaseResult.Error);
+
+
+                var actualReleasedQty = releaseResult.Data;
+
+                if (actualReleasedQty <= 0 || actualReleasedQty > activeQty)
+                {
+                    throw new InvalidOperationException("Số lượng Inventory Reservation trả về không hợp lệ.");
+                }
+
+                detail.ReleasedQty += actualReleasedQty;
+
+                detail.Status =
+                    detail.ReleasedQty >= detail.ReservedQty
+                        ? (int)ProductionPlanMaterialReservationDetailStatus.Released
+                        : (int)ProductionPlanMaterialReservationDetailStatus
+                            .PartiallyReleased;
+
+                //await _repository.UpdateDetailAsync(detail, ct);
+                //await _repository.SaveChangesAsync(ct);
+
+                await _detailRepository.Update(detail, ct);
+
+                // Cập nhật trạng thái Header.
+                //var reservationDetails = await _repository.GetDetailsByReservationIdAsync(detail.ReservationId, ct);
+                var reservationDetails = await _detailRepository.Where(x => x.ProductionPlanMaterialReservationId == detail.ProductionPlanMaterialReservationId, ct);
+
+                //var header = await GetHeaderByIdAsync(detail.ReservationId, ct);
+                var reservation = await _repository.GetById(detail.ProductionPlanMaterialReservationId, ct);
+
+                if (reservation == null) throw new InvalidOperationException("Không tìm thấy Reservation Header.");
+
+
+                var totalReserved = reservationDetails.Sum(x => x.ReservedQty);
+                var totalReleased = reservationDetails.Sum(x => x.ReleasedQty);
+
+                if (totalReserved <= totalReleased) reservation.Status = (int)ProductionPlanMaterialReservationStatus.Released;
+                else if (totalReleased > 0) reservation.Status = (int)ProductionPlanMaterialReservationStatus.PartiallyReleased;
+
+                //reservation.UpdatedDate = DateTime.Now;
+
+                //await _repository.UpdateHeaderAsync(header, ct);
+                //await _repository.SaveChangesAsync(ct);
+                await _repository.Update(reservation, ct);
+                return Result<bool>.Success(true);
+            }
+            catch (Exception ex)
+            {
+                return Result<bool>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<Result<ProductionPlanMaterialReservationDto>> ReserveBatchAsync(ProductionPlanMaterialReservationRequest request, CancellationToken ct = default)
+        {
+            try
+            {
+                var calculationGroupId = request.CalculationGroupId;
+                // 1. Kiểm tra Reservation đã tồn tại chưa.
+                var existing = await _repository.Where(x => x.CalculationGroupId == calculationGroupId && !x.IsDeleted, ct);
+
+                if (existing.Any())
+                {
+                    return Result<ProductionPlanMaterialReservationDto>.Failure("CalculationGroup đã có Reservation. Không thể tạo Reservation mới.");
+                }
+
+                // 2. Lấy danh sách vật tư đã tổng hợp của CalculationGroup.
+                var materials = await _materialRepository.Where(x => x.CalculationGroupId == calculationGroupId && !x.IsDeleted, ct);
+
+                if (materials == null || materials.Count == 0)
+                {
+                    return Result<ProductionPlanMaterialReservationDto>.Failure("Không tìm thấy danh sách vật tư của CalculationGroup.");
+                }
+
+                // 3. Lấy FactoryId của CalculationGroup.
+                // Phải kiểm tra tất cả Plan trong Group thuộc cùng một Factory.
+                //var factoryId = await GetFactoryIdByGroupAsync(calculationGroupId, ct);
+
+                //if (factoryId == 0)
+                //{
+                //    return Result<ProductionPlanMaterialReservationDto>.Failure("Không xác định được Factory của CalculationGroup.");
+                //}
+
+                // 4. Tạo Header.
+                var reservation = new Entities.ProductionPlanMaterialReservation
+                {
+                    ReservationNo = GenerateReservationNo(),
+                    CalculationGroupId = calculationGroupId,
+                    ReservationDate = DateTime.Now,
+                    Status = (int)ProductionPlanMaterialReservationStatus.Draft
+                };
+
+                await _repository.Add(reservation, ct);
+                //await _repository.SaveChangesAsync(ct);
+
+                // 5. Giữ tồn kho cho từng vật tư.
+                // Lấy tồn kho mới nhất, không dùng snapshot lúc Calculation.
+                //var lotsResult = await _materialInventoryService.GetAvailableLotsAsync(factoryId, material.ProductId, material.UnitId, ct);
+
+                var productIds = materials.Select(x => x.ProductId).Distinct().ToList();
+                var lotsResult = await _fgBalanceService.GetFinishedGoodsBalanceAsync(0, productIds, ct);
+
+                if (!lotsResult.Succeeded) throw new InvalidOperationException(lotsResult.Error);
+
+                foreach (var material in materials)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var requiredQty = material.RequiredQty;
+
+                    if (requiredQty <= 0) continue;
+
+
+
+                    var remainingQty = requiredQty;
+
+                    // Ưu tiên lô có tồn khả dụng, sau đó theo WarehouseId và LotId.
+                    var lots = lotsResult.Data
+                        .Where(x => x.AvailableQty > 0)
+                        .OrderBy(x => x.WarehouseId)
+                        .ThenBy(x => x.InventoryLotId)
+                        .ToList();
+
+                    foreach (var lot in lots)
+                    {
+                        if (remainingQty <= 0) break;
+
+                        var requestedQty = Math.Min(remainingQty, lot.AvailableQty);
+
+                        if (requestedQty <= 0) continue;
+
+                        // 5.1. Tạo Detail trước để lấy Id làm ReferenceId.
+                        var detail = new Entities.ProductionPlanMaterialReservationDetail
+                        {
+                            ProductionPlanMaterialReservationId = reservation.Id,
+                            ProductionPlanMaterialId = material.Id,
+
+                            InventoryLotId = lot.InventoryLotId,
+                            WarehouseId = lot.WarehouseId,
+                            ProductId = material.ProductId,
+
+                            RequestedQty = requestedQty,
+                            ReservedQty = 0,
+                            ReleasedQty = 0,
+
+                            Status = (int)ProductionPlanMaterialReservationDetailStatus.Reserved
+                        };
+
+                        await _detailRepository.Add(detail, ct);
+
+                        // 5.2. Gọi Inventory Reservation hiện tại.
+                        // Service này tự cập nhật ReservedQuantity /
+                        // AvailableQuantity. MES không cập nhật lại.
+                        var inventoryResult =
+                            await _inventoryReservationRepository
+                                .CreateAsync(
+                                    new InventoryReservationRequest
+                                    {
+                                        ProductId = (long)material.ProductId,
+                                        WarehouseId = (long)lot.WarehouseId,
+                                        InventoryLotId = (long)lot.InventoryLotId,
+                                        Quantity = requestedQty,
+                                        ReferenceType = InventoryReservationReferenceType.PRODUCTION_PLAN_MATERIAL.ToString(),
+                                        ReferenceId = (long)detail.Id
+                                    },
+                                    ct);
+
+                        if (!inventoryResult.Succeeded)
+                        {
+                            // Nếu tồn kho vừa bị nghiệp vụ khác giữ,
+                            // Inventory service có thể trả về lỗi.
+                            // Không tự ý bỏ qua lỗi hệ thống hoặc lỗi dữ liệu.
+                            throw new InvalidOperationException(inventoryResult.Error);
+                        }
+
+                        var actualReservedQty = inventoryResult.Data.Quantity;
+
+                        if (actualReservedQty <= 0)
+                        {
+                            //detail.IsDeleted = true;
+                            //await _repository.UpdateDetailAsync(detail, ct);
+                            //await _repository.SaveChangesAsync(ct);
+                            await _detailRepository.DeleteById(detail.Id, ct);
+                            continue;
+                        }
+
+                        // 5.3. Liên kết với inventory_reservation.
+                        detail.InventoryReservationId = inventoryResult.Data.Id;
+
+                        detail.ReservedQty = actualReservedQty ?? 0M;
+
+                        detail.Status = (int)ProductionPlanMaterialReservationDetailStatus.Reserved;
+
+                        //await _repository.UpdateDetailAsync(detail, ct);
+                        //await _repository.SaveChangesAsync(ct);
+
+                        await _detailRepository.Update(detail, ct);
+
+                        remainingQty -= (actualReservedQty ?? 0M);
+                    }
+                }
+
+                // 6. Cập nhật trạng thái Header.
+                var details = await _detailRepository.Where(x => x.ProductionPlanMaterialReservationId == reservation.Id && !x.IsDeleted, ct);
+
+                var totalRequested = details.Sum(x => x.RequestedQty);
+                var totalReserved = details.Sum(x => x.ReservedQty);
+
+                var allMaterialsReserved = materials.All(material =>
+                {
+                    var reservedQty = details
+                        .Where(x => x.ProductionPlanMaterialId == material.Id)
+                        .Sum(x => x.ReservedQty);
+
+                    return reservedQty >= material.RequiredQty;
+                });
+
+                var reservationStatus = totalReserved <= 0
+                    ? ProductionPlanMaterialReservationStatus.Draft
+                    : allMaterialsReserved
+                        ? ProductionPlanMaterialReservationStatus.Reserved
+                        : ProductionPlanMaterialReservationStatus.PartiallyReserved;
+
+                //reservation.Status = GetReservationStatus(totalRequested, totalReserved, details);
+                reservation.Status = (int)reservationStatus;
+
+                //reservation.UpdatedDate = DateTime.Now;
+
+                //await _repository.UpdateHeaderAsync(reservation, ct);
+                //await _repository.SaveChangesAsync(ct);
+
+                await _repository.Update(reservation, ct);
+
+                return Result<ProductionPlanMaterialReservationDto>.Success(MapToDto(reservation, details));
+            }
+            catch (Exception ex)
+            {
+                return Result<ProductionPlanMaterialReservationDto>.Failure(ex.Message);
+            }
+        }
+
+        public async Task<Result<ProductionPlanMaterialReservationDto>> UpdateAsync(ulong id, ProductionPlanMaterialReservationRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<ProductionPlanMaterialReservationDto>.Failure($"Production plan material reservation {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<ProductionPlanMaterialReservationDto>.Success(_mapper.Map<ProductionPlanMaterialReservationDto>(entity));
+        }
+
+        private static int GetReservationStatus(decimal totalRequested, decimal totalReserved, List<Entities.ProductionPlanMaterialReservationDetail> details)
+        {
+            if (totalReserved <= 0) return (int)ProductionPlanMaterialReservationStatus.Draft;
+
+            if (totalReserved < totalRequested) return (int)ProductionPlanMaterialReservationStatus.PartiallyReserved;
+
+            if (details.Count > 0 && details.All(x => x.ReservedQty >= x.RequestedQty))
+            {
+                return (int)ProductionPlanMaterialReservationStatus.Reserved;
+            }
+
+            return (int)ProductionPlanMaterialReservationStatus.PartiallyReserved;
+        }
+
+        private static ProductionPlanMaterialReservationDto MapToDto(Entities.ProductionPlanMaterialReservation reservation, List<Entities.ProductionPlanMaterialReservationDetail> details)
+        {
+            return new ProductionPlanMaterialReservationDto
+            {
+                Id = reservation.Id,
+                ReservationNo = reservation.ReservationNo,
+                CalculationGroupId = reservation.CalculationGroupId,
+                Status = reservation.Status,
+
+                TotalRequestedQty = details.Sum(x => x.RequestedQty),
+                TotalReservedQty = details.Sum(x => x.ReservedQty),
+                TotalReleasedQty = details.Sum(x => x.ReleasedQty),
+
+                Details = details.Select(x =>
+                    new ProductionPlanMaterialReservationDetailDto
+                    {
+                        Id = x.Id,
+                        ProductionPlanMaterialId = x.ProductionPlanMaterialId,
+                        InventoryReservationId = x.InventoryReservationId ?? 0,
+                        ProductId = x.ProductId,
+                        WarehouseId = x.WarehouseId,
+                        InventoryLotId = x.InventoryLotId,
+                        RequestedQty = x.RequestedQty,
+                        ReservedQty = x.ReservedQty,
+                        ReleasedQty = x.ReleasedQty,
+                        Status = x.Status
+                    }).ToList()
+            };
+        }
+
+        private static string GenerateReservationNo()
+        {
+            return $"PMR-{DateTime.Now:yyyyMMddHHmmssfff}";
+        }
+    }
+
+    public class ProductionPlanMaterialReservationDetailService : IProductionPlanMaterialReservationDetailService
+    {
+        private readonly IRepository<Entities.ProductionPlanMaterialReservationDetail> _repository;
+        private readonly IMapper _mapper;
+
+        public ProductionPlanMaterialReservationDetailService(
+            IRepository<Entities.ProductionPlanMaterialReservationDetail> repository,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<ProductionPlanMaterialReservationDetailDto>> CreateAsync(ProductionPlanMaterialReservationDetailRequest request, CancellationToken ct = default)
+        {
+            var entity = _mapper.Map<Entities.ProductionPlanMaterialReservationDetail>(request);
+            await _repository.Add(entity, ct);
+            return Result<ProductionPlanMaterialReservationDetailDto>.Success(_mapper.Map<ProductionPlanMaterialReservationDetailDto>(entity));
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var deleted = await _repository.DeleteById(id, ct);
+            return deleted ? Result.Success() : Result.Failure($"Production plan material reservation detail {id} was not found.");
+        }
+
+        public async Task<List<ProductionPlanMaterialReservationDetailDto>> GetAllAsync(CancellationToken ct = default)
+         => _mapper.Map<List<ProductionPlanMaterialReservationDetailDto>>(await _repository.GetAll(ct));
+        public async Task<ProductionPlanMaterialReservationDetailDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<ProductionPlanMaterialReservationDetailDto>(entity);
+        }
+
+        public async Task<Result<ProductionPlanMaterialReservationDetailDto>> UpdateAsync(ulong id, ProductionPlanMaterialReservationDetailRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<ProductionPlanMaterialReservationDetailDto>.Failure($"Production plan material reservation detail {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<ProductionPlanMaterialReservationDetailDto>.Success(_mapper.Map<ProductionPlanMaterialReservationDetailDto>(entity));
         }
     }
 }
