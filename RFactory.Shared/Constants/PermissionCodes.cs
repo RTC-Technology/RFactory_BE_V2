@@ -318,6 +318,22 @@ public static class PermissionCodes
         public const string Edit = "purchase-order-delivery-schedule.edit";
         public const string Delete = "purchase-order-delivery-schedule.delete";
     }
+
+    public static class PurchaseRequest
+    {
+        public const string View = "purchase-request.view";
+        public const string Add = "purchase-request.add";
+        public const string Edit = "purchase-request.edit";
+        public const string Delete = "purchase-request.delete";
+    }
+    public static class PurchaseRequestDetail
+    {
+        public const string View = "purchase-request-detail.view";
+        public const string Add = "purchase-request-detail.add";
+        public const string Edit = "purchase-request-detail.edit";
+        public const string Delete = "purchase-request-detail.delete";
+    }
+
     public static class PickingPlan
     {
         public const string View = "picking-plan.view";

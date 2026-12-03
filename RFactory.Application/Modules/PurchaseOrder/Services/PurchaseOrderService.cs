@@ -108,7 +108,7 @@ namespace RFactory.Application.Modules.PurchaseOrder.Services
             {
                 po.PurchaseOrderDetails = _mapper.Map<List<PurchaseOrderDetailDto>>(details.Where(x => x.PurchaseOrderId == po.Id).ToList());
             }
-            
+
             return pos;
         }
 
@@ -191,7 +191,7 @@ namespace RFactory.Application.Modules.PurchaseOrder.Services
             return entity;
         }
 
-        
+
     }
 
     public class PurchaseOrderDetailService : IPurchaseOrderDetailService
@@ -385,6 +385,213 @@ namespace RFactory.Application.Modules.PurchaseOrder.Services
             _mapper.Map(request, entity);
             await _repository.Update(entity, ct);
             return Result<PurchaseOrderDeliveryScheduleDto>.Success(_mapper.Map<PurchaseOrderDeliveryScheduleDto>(entity));
+        }
+    }
+
+    public class PurchaseRequestService : IPurchaseRequestService
+    {
+        private readonly IRepository<Entities.PurchaseRequest> _repository;
+        private readonly IRepository<Entities.PurchaseRequestDetail> _detailRepository;
+
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
+
+        public PurchaseRequestService(
+            IRepository<Entities.PurchaseRequest> repository,
+            IRepository<Entities.PurchaseRequestDetail> detailRepository,
+            IUnitOfWork unitOfWork,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _detailRepository = detailRepository;
+            _unitOfWork = unitOfWork;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<PurchaseRequestDto>> UpdateStatusAsync(ulong id, PurchaseRequestRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<PurchaseRequestDto>.Failure($"Purchase request {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<PurchaseRequestDto>.Success(_mapper.Map<PurchaseRequestDto>(entity));
+        }
+
+        public async Task<Result<PurchaseRequestDto>> CreateAsync(PurchaseRequestRequest request, CancellationToken ct = default)
+        {
+            var existing = await _repository.FirstOrDefault(t => t.RequestNo == request.RequestNo, ct);
+            if (existing is not null)
+            {
+                return Result<PurchaseRequestDto>.Failure($"Purchase request '{request.RequestNo}' already exists.");
+            }
+
+            var entity = _mapper.Map<Entities.PurchaseRequest>(request);
+            var lines = request.PurchaseRequestDetails ?? new List<PurchaseRequestDetailRequest>();
+
+            return await _unitOfWork.ExecuteAsync(async token =>
+            {
+                // Two saves rather than one: the lines need the id the database generates for
+                // the receipt, which is only known once the receipt is in.
+                await _repository.Add(entity, token);
+
+                // 2. Map + insert Details
+                var detailEntities = lines.Select(line => ToLineEntity(line, entity.Id)).ToList();
+                await _detailRepository.AddRange(detailEntities, token);
+
+                return Result<PurchaseRequestDto>.Success(_mapper.Map<PurchaseRequestDto>(entity));
+            }, ct);
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result.Failure($"Purchase request {id} was not found.");
+            }
+
+            //var receiptId = (long)id;
+            var lines = await _detailRepository.Where(p => p.PurchaseRequestId == id, ct);
+
+            // The lines belong to this receipt and nothing else, so they go with it instead of
+            // blocking the delete — deleting is soft on both, and the pair moves together.
+            return await _unitOfWork.ExecuteAsync<Result>(async token =>
+            {
+                await _detailRepository.DeleteRange(lines, token);
+                await _repository.Delete(entity, token);
+
+                return Result.Success();
+            }, ct);
+        }
+
+        public async Task<List<PurchaseRequestDto>> GetAllAsync(CancellationToken ct = default)
+        => _mapper.Map<List<PurchaseRequestDto>>(await _repository.GetAll(ct));
+
+
+        public async Task<PurchaseRequestDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<PurchaseRequestDto>(entity);
+        }
+
+        public async Task<Result<PurchaseRequestDto>> UpdateAsync(ulong id, PurchaseRequestRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<PurchaseRequestDto>.Failure($"Purchase request {id} was not found.");
+            }
+
+            var existing = await _repository.FirstOrDefault(t => t.Id != id && t.RequestNo == request.RequestNo, ct);
+            if (existing is not null)
+            {
+                return Result<PurchaseRequestDto>.Failure($"Purchase request '{request.RequestNo}' already exists.");
+            }
+
+            //var receiptId = (long)id;
+            var stored = await _detailRepository.Where(l => l.PurchaseRequestId == id, ct);
+            var lines = request.PurchaseRequestDetails;
+            var keptIds = (lines ?? new List<PurchaseRequestDetailRequest>())
+                .Where(line => line.Id != 0)
+                .Select(line => line.Id)
+                .ToHashSet();
+
+            // The list replaces the whole set, so an id from another receipt would be edited
+            // here and dropped from where it belongs. Reject the payload instead.
+            var foreign = keptIds.Where(lineId => stored.All(s => s.Id != lineId)).ToList();
+            if (foreign.Count > 0)
+            {
+                return Result<PurchaseRequestDto>.Failure($"Line(s) {string.Join(", ", foreign)} do not belong to Purchase request {id}.");
+            }
+
+            _mapper.Map(request, entity);
+
+            return await _unitOfWork.ExecuteAsync(async token =>
+            {
+                await _repository.Update(entity, token);
+
+                // A null list means the caller is editing the header only; an empty one means
+                // the receipt really has no lines left.
+                if (lines is not null)
+                {
+                    await _detailRepository.DeleteRange(stored.Where(s => !keptIds.Contains(s.Id)).ToList(), token);
+
+                    foreach (var line in lines.Where(l => l.Id != 0))
+                    {
+                        var target = stored.First(s => s.Id == line.Id);
+                        _mapper.Map(line, target);
+                        await _detailRepository.Update(target, token);
+                    }
+
+                    await _detailRepository.AddRange(lines.Where(l => l.Id == 0).Select(line => ToLineEntity(line, id)).ToList(), token);
+                }
+
+                return Result<PurchaseRequestDto>.Success(_mapper.Map<PurchaseRequestDto>(entity));
+            }, ct);
+        }
+
+        private Entities.PurchaseRequestDetail ToLineEntity(PurchaseRequestDetailRequest line, ulong purchaseRequestId)
+        {
+            var entity = _mapper.Map<Entities.PurchaseRequestDetail>(line);
+            entity.PurchaseRequestId = purchaseRequestId;
+            return entity;
+        }
+
+
+    }
+
+    public class PurchaseRequestDetailService : IPurchaseRequestDetailService
+    {
+        private readonly IRepository<Entities.PurchaseRequestDetail> _repository;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
+
+        public PurchaseRequestDetailService(
+            IRepository<Entities.PurchaseRequestDetail> repository,
+            IUnitOfWork unitOfWork,
+            IMapper mapper)
+        {
+            _repository = repository;
+            _unitOfWork = unitOfWork;
+            _mapper = mapper;
+        }
+
+        public async Task<Result<PurchaseRequestDetailDto>> CreateAsync(PurchaseRequestDetailRequest request, CancellationToken ct = default)
+        {
+            var entity = _mapper.Map<Entities.PurchaseRequestDetail>(request);
+            await _repository.Add(entity, ct);
+            return Result<PurchaseRequestDetailDto>.Success(_mapper.Map<PurchaseRequestDetailDto>(entity));
+        }
+
+        public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+        {
+            var deleted = await _repository.DeleteById(id, ct);
+            return deleted ? Result.Success() : Result.Failure($"Purchase request detail {id} was not found.");
+        }
+
+        public async Task<List<PurchaseRequestDetailDto>> GetAllAsync(CancellationToken ct = default)
+         => _mapper.Map<List<PurchaseRequestDetailDto>>(await _repository.GetAll(ct));
+        public async Task<PurchaseRequestDetailDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            return entity is null ? null : _mapper.Map<PurchaseRequestDetailDto>(entity);
+        }
+
+        public async Task<Result<PurchaseRequestDetailDto>> UpdateAsync(ulong id, PurchaseRequestDetailRequest request, CancellationToken ct = default)
+        {
+            var entity = await _repository.GetById(id, ct);
+            if (entity is null)
+            {
+                return Result<PurchaseRequestDetailDto>.Failure($"Purchase request detail {id} was not found.");
+            }
+
+            _mapper.Map(request, entity);
+            await _repository.Update(entity, ct);
+            return Result<PurchaseRequestDetailDto>.Success(_mapper.Map<PurchaseRequestDetailDto>(entity));
         }
     }
 }

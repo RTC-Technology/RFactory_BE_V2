@@ -114,6 +114,9 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseOrderDetailService, PurchaseOrderDetailService>();
         services.AddScoped<IPurchaseOrderDeliveryScheduleService, PurchaseOrderDeliveryScheduleService>();
 
+        services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<IPurchaseRequestDetailService, PurchaseRequestDetailService>();
+
         //QrCode
         services.AddScoped<IQrCodeService, QrCodeService>();
 

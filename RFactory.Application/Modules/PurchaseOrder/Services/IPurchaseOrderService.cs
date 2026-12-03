@@ -35,4 +35,24 @@ namespace RFactory.Application.Modules.PurchaseOrder.Services
         Task<Result<PurchaseOrderDeliveryScheduleDto>> UpdateAsync(ulong id, PurchaseOrderDeliveryScheduleRequest request, CancellationToken ct = default);
         Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
     }
+
+    public interface IPurchaseRequestService
+    {
+        Task<List<PurchaseRequestDto>> GetAllAsync(CancellationToken ct = default);
+        Task<PurchaseRequestDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<PurchaseRequestDto>> CreateAsync(PurchaseRequestRequest request, CancellationToken ct = default);
+        Task<Result<PurchaseRequestDto>> UpdateAsync(ulong id, PurchaseRequestRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+        Task<Result<PurchaseRequestDto>> UpdateStatusAsync(ulong id, PurchaseRequestRequest request, CancellationToken ct = default);
+    }
+
+    public interface IPurchaseRequestDetailService
+    {
+        Task<List<PurchaseRequestDetailDto>> GetAllAsync(CancellationToken ct = default);
+        Task<PurchaseRequestDetailDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+        Task<Result<PurchaseRequestDetailDto>> CreateAsync(PurchaseRequestDetailRequest request, CancellationToken ct = default);
+        Task<Result<PurchaseRequestDetailDto>> UpdateAsync(ulong id, PurchaseRequestDetailRequest request, CancellationToken ct = default);
+        Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+    }
 }

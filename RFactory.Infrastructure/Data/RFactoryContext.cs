@@ -214,6 +214,10 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<PurchaseOrderDetail> PurchaseOrderDetails { get; set; }
 
+    public virtual DbSet<PurchaseRequest> PurchaseRequests { get; set; }
+
+    public virtual DbSet<PurchaseRequestDetail> PurchaseRequestDetails { get; set; }
+
     public virtual DbSet<QualitySpecification> QualitySpecifications { get; set; }
 
     public virtual DbSet<QualitySpecificationItem> QualitySpecificationItems { get; set; }
@@ -4136,6 +4140,113 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
             entity.Property(e => e.WarehouseId).HasComment("Kho nhận hàng");
+        });
+
+        modelBuilder.Entity<PurchaseRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("purchase_request", tb => tb.HasComment("Purchase requests"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CalculationGroupId, "IX_CalculationGroupId");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.FactoryId, "IX_FactoryId");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.RequestDate, "IX_RequestDate");
+
+            entity.HasIndex(e => e.Status, "IX_Status");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.CalculationGroupId).HasComment("Production plan calculation group");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Description)
+                .HasComment("Purchase request description")
+                .HasColumnType("text");
+            entity.Property(e => e.FactoryId).HasComment("Factory requesting materials");
+            entity.Property(e => e.Note)
+                .HasComment("Additional notes")
+                .HasColumnType("text");
+            entity.Property(e => e.Priority).HasComment("1=Urgent, 2=Normal, 3=Low");
+            entity.Property(e => e.RequestDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasComment("Purchase request date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.RequestNo)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasComment("Purchase request number");
+            entity.Property(e => e.RequiredDate)
+                .HasComment("Required delivery date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Status).HasComment("1=Draft, 2=Submitted, 3=Approved, 4=Rejected, 5=PartiallyConverted, 6=Converted, 7=Cancelled, 8=Closed");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<PurchaseRequestDetail>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("purchase_request_detail", tb => tb.HasComment("Purchase request details"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductId, "IX_ProductId");
+
+            entity.HasIndex(e => e.ProductionPlanMaterialId, "IX_ProductionPlanMaterialId");
+
+            entity.HasIndex(e => e.PurchaseRequestId, "IX_PurchaseRequestId");
+
+            entity.HasIndex(e => e.UnitId, "IX_UnitId");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.CancelledQty)
+                .HasPrecision(18, 6)
+                .HasComment("Cancelled purchase quantity");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Note)
+                .HasComment("Detail notes")
+                .HasColumnType("text");
+            entity.Property(e => e.OrderedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Quantity converted to purchase orders");
+            entity.Property(e => e.ProductId).HasComment("Material product ID");
+            entity.Property(e => e.ProductionPlanMaterialId).HasComment("Source production plan material ID");
+            entity.Property(e => e.PurchaseRequestId).HasComment("Purchase request header ID");
+            entity.Property(e => e.ReceivedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Quantity received from suppliers");
+            entity.Property(e => e.RequestedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Purchase quantity requested");
+            entity.Property(e => e.RequiredDate)
+                .HasComment("Required delivery date for this material")
+                .HasColumnType("datetime");
+            entity.Property(e => e.RequiredQty)
+                .HasPrecision(18, 6)
+                .HasComment("Production material required quantity");
+            entity.Property(e => e.ReservedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Quantity already reserved in inventory");
+            entity.Property(e => e.UnitId).HasComment("Purchase unit ID");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<QualitySpecification>(entity =>

@@ -419,6 +419,14 @@
          "ObjectType": 0
       },
       {
+         "Name": "purchase_request",
+         "ObjectType": 0
+      },
+      {
+         "Name": "purchase_request_detail",
+         "ObjectType": 0
+      },
+      {
          "Name": "quality_specification",
          "ObjectType": 0
       },
