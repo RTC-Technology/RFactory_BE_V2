@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using RFactory.Application.Modules.Administration.DTOs;
 using RFactory.Application.Modules.Administration.Services;
 using RFactory.Application.Modules.GoodsReceipt.DTOs;
 using RFactory.Application.Modules.Quality.Services;
@@ -22,6 +23,17 @@ public class QcWarehouseGateService : IQcWarehouseGateService
     /// <summary>GoodsReceipt.ReceiptType = 2: Nhập kho thành phẩm từ sản xuất.</summary>
     private const int ProductionReceiptType = 2;
 
+    /// <summary>
+    /// ReferenceType chuẩn của Phiếu nhập kho thành phẩm: <c>ReferenceId</c> là Lệnh sản xuất.
+    /// </summary>
+    public const string ProductionOrderReferenceType = "ProductionOrder";
+
+    /// <summary>
+    /// ReferenceType do bản FE cũ gửi khi lập phiếu từ Phiếu kiểm tra: <c>ReferenceId</c> là
+    /// Phiếu kiểm tra chứ không phải Lệnh sản xuất. Chỉ còn dùng để đọc dữ liệu cũ.
+    /// </summary>
+    public const string InspectionExecutionReferenceType = "InspectionExecution";
+
     private readonly RFactoryContext _context;
 
     public QcWarehouseGateService(RFactoryContext context)
@@ -36,7 +48,71 @@ public class QcWarehouseGateService : IQcWarehouseGateService
         CancellationToken ct = default)
     {
         var settings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
+        return await ValidateAsync(productionOrderId, receiptQuantity, excludeReceiptId, settings, ct);
+    }
 
+    public async Task<Result> ValidateProductionReceiptForReferenceAsync(
+        string? referenceType,
+        ulong? referenceId,
+        decimal receiptQuantity,
+        ulong? excludeReceiptId = null,
+        CancellationToken ct = default)
+    {
+        var settings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
+
+        // Thiết lập đang tắt: không chặn nhập kho và không cần quy đổi tham chiếu.
+        if (!settings.RequireBeforeWarehouseReceipt) return Result.Success();
+
+        var productionOrderId = await ResolveProductionOrderIdAsync(referenceType, referenceId, ct);
+
+        // Phiếu chỉ tham chiếu Phiếu kiểm tra mà không suy ra được Lệnh sản xuất: báo đúng nguyên
+        // nhân thay vì để cổng báo "phải chọn Lệnh sản xuất".
+        if (productionOrderId is null && IsInspectionExecutionReference(referenceType))
+        {
+            return Result.Failure(
+                $"Không tìm thấy Lệnh sản xuất của Phiếu kiểm tra #{referenceId} để đối chiếu Trạng thái KTCL.");
+        }
+
+        return await ValidateAsync(productionOrderId, receiptQuantity, excludeReceiptId, settings, ct);
+    }
+
+    /// <summary>
+    /// ReferenceType của bản FE cũ: <c>ReferenceId</c> là Phiếu kiểm tra, không phải Lệnh sản xuất.
+    /// </summary>
+    public static bool IsInspectionExecutionReference(string? referenceType)
+        => string.Equals(referenceType?.Trim(), InspectionExecutionReferenceType, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Quy đổi cặp <c>ReferenceType</c>/<c>ReferenceId</c> của Phiếu nhập kho thành phẩm ra Lệnh sản xuất.
+    /// Dữ liệu cũ ghi id Phiếu kiểm tra vào <c>ReferenceId</c> vẫn phải quy đổi được, nếu không cổng
+    /// sẽ báo "không tìm thấy Lệnh sản xuất" và bỏ sót số lượng đã nhập kho.
+    /// </summary>
+    public async Task<ulong?> ResolveProductionOrderIdAsync(
+        string? referenceType,
+        ulong? referenceId,
+        CancellationToken ct = default)
+    {
+        if (referenceId is null || referenceId.Value == 0) return null;
+
+        // ProductionOrder (hoặc để trống): ReferenceId đã là Lệnh sản xuất.
+        if (!IsInspectionExecutionReference(referenceType)) return referenceId.Value;
+
+        var execution = await _context.InspectionExecutions
+            .AsNoTracking()
+            .Where(e => e.Id == referenceId.Value && !e.IsDeleted)
+            .Select(e => new { e.ProductionOrderId })
+            .FirstOrDefaultAsync(ct);
+
+        return execution?.ProductionOrderId is > 0 ? execution.ProductionOrderId : null;
+    }
+
+    private async Task<Result> ValidateAsync(
+        ulong? productionOrderId,
+        decimal receiptQuantity,
+        ulong? excludeReceiptId,
+        QcWarehouseSettingsDto settings,
+        CancellationToken ct)
+    {
         // Thiết lập đang tắt: không chặn nhập kho, giữ nguyên hành vi cũ.
         if (!settings.RequireBeforeWarehouseReceipt) return Result.Success();
 
@@ -171,6 +247,9 @@ public class QcWarehouseGateService : IQcWarehouseGateService
     /// <summary>
     /// Tổng số lượng đã nhập kho thành phẩm của một Lệnh sản xuất (theo dòng phiếu nhập kho),
     /// bỏ qua phiếu đang sửa để không tự chặn chính nó.
+    /// Phiếu nhập kho do bản FE cũ tạo ghi id Phiếu kiểm tra vào <c>ReferenceId</c>
+    /// (<c>ReferenceType = InspectionExecution</c>) nên phải cộng cả những phiếu đó, nếu không
+    /// số lượng đã nhập sẽ bị tính thiếu và cho phép nhập vượt số lượng đã kiểm tra đạt.
     /// </summary>
     private async Task<decimal> GetReceivedQuantityAsync(
         ulong productionOrderId,
@@ -179,12 +258,20 @@ public class QcWarehouseGateService : IQcWarehouseGateService
     {
         var referenceId = (long)productionOrderId;
 
+        var executionIds = await _context.InspectionExecutions.AsNoTracking()
+            .Where(e => e.ProductionOrderId == productionOrderId && !e.IsDeleted)
+            .Select(e => (long)e.Id)
+            .ToListAsync(ct);
+
         // GoodsReceipt.Id là ulong còn GoodsReceiptDetail.GoodsReceiptId là long nên tách 2 truy vấn
         // thay vì join trực tiếp trong LINQ (tránh lỗi suy luận kiểu của EF Core).
         var receiptIds = await _context.GoodsReceipts.AsNoTracking()
             .Where(r => !r.IsDeleted
                         && r.ReceiptType == ProductionReceiptType
-                        && r.ReferenceId == referenceId)
+                        && (r.ReferenceId == referenceId
+                            || (r.ReferenceType == InspectionExecutionReferenceType
+                                && r.ReferenceId != null
+                                && executionIds.Contains(r.ReferenceId.Value))))
             .Select(r => r.Id)
             .ToListAsync(ct);
 

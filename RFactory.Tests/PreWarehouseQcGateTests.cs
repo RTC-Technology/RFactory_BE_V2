@@ -263,6 +263,182 @@ public class PreWarehouseQcGateTests
         Assert.True(selfEdit.Succeeded);
     }
 
+    // ─── Quy đổi ReferenceType/ReferenceId của Phiếu nhập kho thành phẩm ────────
+    // `ReferenceId` chuẩn là Lệnh sản xuất; dữ liệu do bản FE cũ tạo ghi id Phiếu kiểm tra
+    // (`ReferenceType = InspectionExecution`) vẫn phải quy đổi được, nếu không cổng báo
+    // "không tìm thấy Lệnh sản xuất" và bỏ sót số lượng đã nhập kho trước đó.
+
+    [Theory]
+    [InlineData(QcWarehouseGateService.ProductionOrderReferenceType, 5UL, 5UL)]
+    [InlineData("ProductionOrder", 5UL, 5UL)]
+    [InlineData("", 5UL, 5UL)]
+    [InlineData(null, 5UL, 5UL)]
+    [InlineData(QcWarehouseGateService.InspectionExecutionReferenceType, 7UL, 1UL)]
+    [InlineData("inspectionexecution", 7UL, 1UL)]
+    [InlineData(" InspectionExecution ", 7UL, 1UL)]
+    [InlineData(QcWarehouseGateService.InspectionExecutionReferenceType, 999UL, null)]
+    [InlineData(QcWarehouseGateService.ProductionOrderReferenceType, 0UL, null)]
+    public async Task ResolveProductionOrderId_MapsReferenceToProductionOrder(
+        string? referenceType,
+        ulong referenceId,
+        ulong? expected)
+    {
+        using var scope = new TestScope();
+        scope.Context.InspectionExecutions.Add(Execution(7, 3, 100m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+        var resolved = await gate.ResolveProductionOrderIdAsync(referenceType, referenceId);
+
+        Assert.Equal(expected, resolved);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceipt_ByInspectionExecutionReference_UsesProductionOrder()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+
+        scope.Context.InspectionExecutions.Add(Execution(7, 3, 120m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+
+        var withinApproved = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.InspectionExecutionReferenceType, 7, 120m);
+        Assert.True(withinApproved.Succeeded);
+
+        var overApproved = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.InspectionExecutionReferenceType, 7, 130m);
+        Assert.False(overApproved.Succeeded);
+        Assert.Contains("vượt quá số lượng được phép nhập kho", overApproved.Error);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceipt_ByInspectionExecutionReference_WhenOrderNotApproved_Blocks()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.NotInspected);
+
+        // Phiếu kiểm tra của Lệnh sản xuất 1; Lệnh sản xuất chưa được đồng ý nhập kho.
+        scope.Context.InspectionExecutions.Add(Execution(7, 2, 120m));
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+        var result = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.InspectionExecutionReferenceType, 7, 10m);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("chưa được đồng ý nhập kho", result.Error);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceipt_ByUnknownInspectionReference_Blocks()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+
+        var gate = new QcWarehouseGateService(scope.Context);
+        var result = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.InspectionExecutionReferenceType, 999, 10m);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Không tìm thấy Lệnh sản xuất của Phiếu kiểm tra #999", result.Error);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceipt_ByProductionOrderReference_UsesReferenceId()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+
+        scope.Context.InspectionExecutions.Add(Execution(7, 3, 100m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+
+        // Bản FE mới: ReferenceType = ProductionOrder, ReferenceId = Lệnh sản xuất.
+        var ok = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.ProductionOrderReferenceType, 1, 100m);
+        Assert.True(ok.Succeeded);
+
+        // Chưa chọn Lệnh sản xuất thì vẫn chặn như cũ.
+        var noReference = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.ProductionOrderReferenceType, null, 10m);
+        Assert.False(noReference.Succeeded);
+        Assert.Contains("phải chọn Lệnh sản xuất", noReference.Error);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceipt_LegacyInspectionReferenceReceiptCountsAsReceived()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+
+        scope.Context.InspectionExecutions.Add(Execution(7, 3, 100m, true));
+
+        // Phiếu nhập kho do bản FE cũ tạo: ReferenceId là id Phiếu kiểm tra, không phải Lệnh sản xuất.
+        scope.Context.GoodsReceipts.Add(new GoodsReceipt
+        {
+            Id = 2,
+            CreatedBy = "seed",
+            ReceiptNo = "PNK00002",
+            ReceiptType = ProductionReceiptType,
+            ReferenceType = QcWarehouseGateService.InspectionExecutionReferenceType,
+            ReferenceId = 7,
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+        });
+        scope.Context.GoodsReceiptDetails.Add(new GoodsReceiptDetail
+        {
+            Id = 2,
+            CreatedBy = "seed",
+            GoodsReceiptId = 2,
+            ProductId = 1,
+            UnitId = 1,
+            Quantity = 60m,
+            ReceivedQty = 60m,
+        });
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+
+        // 100 đã kiểm tra đạt - 60 đã nhập = còn 40.
+        var overRemaining = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.ProductionOrderReferenceType, 1, 50m);
+        Assert.False(overRemaining.Succeeded);
+
+        var withinRemaining = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.ProductionOrderReferenceType, 1, 40m);
+        Assert.True(withinRemaining.Succeeded);
+
+        // Dữ liệu gợi ý cũng phải thấy số đã nhập của phiếu cũ.
+        var prefill = await gate.BuildPrefillAsync(7);
+        Assert.True(prefill.Succeeded);
+        Assert.Equal(60m, prefill.Data!.ReceivedQuantity);
+        Assert.Equal(40m, prefill.Data.RemainingQuantity);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceiptForReference_WhenGateDisabled_IgnoresReference()
+    {
+        using var scope = new TestScope();
+        await SeedProductionOrderAsync(scope);
+
+        var gate = new QcWarehouseGateService(scope.Context);
+
+        // Thiết lập đang tắt: không chặn kể cả khi tham chiếu không quy đổi được.
+        var result = await gate.ValidateProductionReceiptForReferenceAsync(
+            QcWarehouseGateService.InspectionExecutionReferenceType, 999, 10m);
+
+        Assert.True(result.Succeeded);
+    }
+
     [Fact]
     public async Task BuildPrefill_ReturnsProductAndRemainingQuantity()
     {

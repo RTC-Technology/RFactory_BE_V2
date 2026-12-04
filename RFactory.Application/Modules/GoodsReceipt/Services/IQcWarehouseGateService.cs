@@ -24,6 +24,21 @@ public interface IQcWarehouseGateService
         CancellationToken ct = default);
 
     /// <summary>
+    /// Như <see cref="ValidateProductionReceiptAsync"/> nhưng nhận đúng cặp
+    /// <c>ReferenceType</c>/<c>ReferenceId</c> đang lưu trên Phiếu nhập kho thành phẩm để cổng tự
+    /// quy đổi ra Lệnh sản xuất. Hợp đồng dữ liệu: <c>ProductionOrder</c> (hoặc để trống) thì
+    /// <c>ReferenceId</c> chính là Lệnh sản xuất; <c>InspectionExecution</c> là cách bản FE cũ ghi
+    /// (ReferenceId là Phiếu kiểm tra) và vẫn phải suy ra được Lệnh sản xuất, nếu không số lượng
+    /// đã nhập kho trước đó sẽ bị bỏ sót khi giảm trừ.
+    /// </summary>
+    Task<Result> ValidateProductionReceiptForReferenceAsync(
+        string? referenceType,
+        ulong? referenceId,
+        decimal receiptQuantity,
+        ulong? excludeReceiptId = null,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Dựng dữ liệu gợi ý Phiếu nhập kho thành phẩm từ một Phiếu kiểm tra chất lượng.
     /// </summary>
     Task<Result<GoodsReceiptQcPrefillDto>> BuildPrefillAsync(ulong inspectionExecutionId, CancellationToken ct = default);

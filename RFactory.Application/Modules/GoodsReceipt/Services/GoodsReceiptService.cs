@@ -64,8 +64,8 @@ public class GoodsReceiptService : IGoodsReceiptService
         // Lệnh sản xuất đã "Đồng ý nhập kho" và số lượng nhập không vượt số lượng đã kiểm tra đạt.
         if (request.ReceiptType == ProductionReceiptType)
         {
-            var gate = await _qcGate.ValidateProductionReceiptAsync(
-                request.ReferenceId, lines.Sum(l => l.Quantity), null, ct);
+            var gate = await _qcGate.ValidateProductionReceiptForReferenceAsync(
+                request.ReferenceType, request.ReferenceId, lines.Sum(l => l.Quantity), null, ct);
             if (!gate.Succeeded)
             {
                 return Result<GoodsReceiptDto>.Failure(gate.Error!);
@@ -195,8 +195,9 @@ public class GoodsReceiptService : IGoodsReceiptService
         // bỏ qua chính phiếu đang sửa khi cộng dồn số lượng đã nhập trước đó.
         if (request.ReceiptType == ProductionReceiptType)
         {
-            var gate = await _qcGate.ValidateProductionReceiptAsync(
-                request.ReferenceId, (lines ?? new List<GoodsReceiptLineRequest>()).Sum(l => l.Quantity), id, ct);
+            var gate = await _qcGate.ValidateProductionReceiptForReferenceAsync(
+                request.ReferenceType, request.ReferenceId,
+                (lines ?? new List<GoodsReceiptLineRequest>()).Sum(l => l.Quantity), id, ct);
             if (!gate.Succeeded)
             {
                 return Result<GoodsReceiptDto>.Failure(gate.Error!);
