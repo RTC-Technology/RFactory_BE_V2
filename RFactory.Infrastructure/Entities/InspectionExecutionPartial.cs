@@ -9,4 +9,8 @@ public partial class InspectionExecution
     public ulong? InspectionRequestId { get; set; }
 
     public ulong? ProductionOrderOperationId { get; set; }
+
+    public bool? ApprovedForWarehouse { get; set; }
+
+    public decimal? InspectedQuantity { get; set; }
 }

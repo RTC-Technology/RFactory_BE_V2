@@ -29,6 +29,8 @@ public partial class RFactoryContext
 
     public virtual DbSet<QualityInspectionRequest> QualityInspectionRequests { get; set; }
 
+    public virtual DbSet<SystemSetting> SystemSettings { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(entity =>
@@ -283,6 +285,20 @@ public partial class RFactoryContext
         modelBuilder.Entity<InspectionExecution>(entity =>
         {
             entity.HasIndex(e => e.InspectionRequestId, "IX_insp_exec_request_id");
+            entity.Property(e => e.InspectedQuantity).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<SystemSetting>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+            entity.ToTable("system_setting");
+            entity.HasIndex(e => e.SettingKey, "UX_system_setting_key").IsUnique();
+            entity.HasIndex(e => e.IsDeleted, "IX_system_setting_is_deleted");
+            entity.Property(e => e.SettingKey).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.SettingValue).HasColumnType("text");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CreatedBy).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
         });
 
         // ── Global soft-delete filter ────────────────────────────────────────
