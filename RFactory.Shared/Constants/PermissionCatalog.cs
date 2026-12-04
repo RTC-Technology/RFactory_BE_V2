@@ -231,6 +231,15 @@ public static class PermissionCatalog
             new(PermissionCodes.InspectionRequest.Edit,   "Sửa yêu cầu kiểm tra chất lượng"),
             new(PermissionCodes.InspectionRequest.Delete, "Xóa yêu cầu kiểm tra chất lượng"),
         }),
+        new("production-order", "Lệnh sản xuất", new PermissionSpec[]
+        {
+            new(PermissionCodes.ProductionOrder.View,           "Xem danh sách lệnh sản xuất"),
+            new(PermissionCodes.ProductionOrder.Add,            "Thêm lệnh sản xuất"),
+            new(PermissionCodes.ProductionOrder.Edit,           "Sửa lệnh sản xuất"),
+            new(PermissionCodes.ProductionOrder.Delete,         "Xóa lệnh sản xuất"),
+            new(PermissionCodes.ProductionOrder.Approve,        "Duyệt / phát hành lệnh sản xuất"),
+            new(PermissionCodes.ProductionOrder.UpdateQcStatus, "Cập nhật trạng thái KTCL trước nhập kho"),
+        }),
     };
 
     /// <summary>Every code in the catalogue, flattened.</summary>

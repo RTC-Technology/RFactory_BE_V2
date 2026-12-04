@@ -1192,4 +1192,52 @@ public class ProductionOrderService : IProductionOrderService
 
         return result;
     }
+
+    public async Task<int> BulkUpdateQcStatusAsync(
+        ProductionOrderBulkQcStatusRequest request,
+        string currentUser,
+        CancellationToken ct = default)
+    {
+        if (request.OrderIds.Count == 0)
+        {
+            throw new BusinessException("Vui lòng chọn ít nhất một Lệnh sản xuất để cập nhật Trạng thái KTCL.");
+        }
+
+        if (request.QcStatus is < 0 or > 2)
+        {
+            throw new BusinessException("Trạng thái KTCL không hợp lệ (0 = Chưa kiểm tra, 1 = Đồng ý nhập kho, 2 = Không đồng ý nhập kho).");
+        }
+
+        var ids = request.OrderIds.Distinct().ToList();
+        var orders = await _context.ProductionOrders
+            .Where(o => ids.Contains(o.Id) && !o.IsDeleted)
+            .ToListAsync(ct);
+
+        if (orders.Count == 0)
+        {
+            throw new NotFoundException("Không tìm thấy Lệnh sản xuất nào để cập nhật Trạng thái KTCL.");
+        }
+
+        var now = DateTime.UtcNow;
+        var remark = string.IsNullOrWhiteSpace(request.Remark)
+            ? null
+            : request.Remark!.Trim();
+
+        foreach (var order in orders)
+        {
+            order.QcStatus = request.QcStatus;
+            order.UpdatedBy = currentUser;
+            order.UpdatedDate = now;
+
+            if (remark is not null)
+            {
+                order.Remark = order.Remark is null || order.Remark.Length == 0
+                    ? remark
+                    : $"{order.Remark}; {remark}";
+            }
+        }
+
+        await _context.SaveChangesAsync(ct);
+        return orders.Count;
+    }
 }
