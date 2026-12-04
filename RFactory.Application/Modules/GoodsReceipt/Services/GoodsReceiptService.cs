@@ -23,6 +23,7 @@ public class GoodsReceiptService : IGoodsReceiptService
     private readonly IInventoryTransactionService _transactionService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly IQcWarehouseGateService _qcGate;
 
     public GoodsReceiptService(
         IRepository<Entities.GoodsReceipt> goodsReceipt,
@@ -31,7 +32,8 @@ public class GoodsReceiptService : IGoodsReceiptService
         IRepository<Entities.InventoryTransaction> transaction,
         IInventoryTransactionService transactionService,
     IUnitOfWork unitOfWork,
-        IMapper mapper)
+        IMapper mapper,
+        IQcWarehouseGateService qcGate)
     {
         _goodsReceipt = goodsReceipt;
         _goodsReceiptDetail = goodsReceiptDetail;
@@ -40,7 +42,12 @@ public class GoodsReceiptService : IGoodsReceiptService
         _transactionService = transactionService;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _qcGate = qcGate;
     }
+
+    /// <summary>GoodsReceipt.ReceiptType = 2: Nhập kho thành phẩm từ sản xuất.</summary>
+    private const int ProductionReceiptType = 2;
+
 
     public async Task<Result<GoodsReceiptDto>> CreateAsync(CreateGoodsReceiptRequest request, CancellationToken ct = default)
     {
@@ -52,6 +59,18 @@ public class GoodsReceiptService : IGoodsReceiptService
 
         var entity = _mapper.Map<Entities.GoodsReceipt>(request);
         var lines = request.GoodsReceiptDetails ?? new List<GoodsReceiptLineRequest>();
+
+        // KTCL trước nhập kho (Guide #8): Phiếu nhập kho thành phẩm chỉ được lưu khi
+        // Lệnh sản xuất đã "Đồng ý nhập kho" và số lượng nhập không vượt số lượng đã kiểm tra đạt.
+        if (request.ReceiptType == ProductionReceiptType)
+        {
+            var gate = await _qcGate.ValidateProductionReceiptAsync(
+                request.ReferenceId, lines.Sum(l => l.Quantity), null, ct);
+            if (!gate.Succeeded)
+            {
+                return Result<GoodsReceiptDto>.Failure(gate.Error!);
+            }
+        }
 
         return await _unitOfWork.ExecuteAsync(async token =>
         {
@@ -123,6 +142,9 @@ public class GoodsReceiptService : IGoodsReceiptService
     public async Task<List<GoodsReceiptDto>> GetAllAsync(CancellationToken ct = default)
         => _mapper.Map<List<GoodsReceiptDto>>(await _goodsReceipt.GetAll(ct));
 
+    public Task<Result<GoodsReceiptQcPrefillDto>> BuildFromQcAsync(ulong inspectionExecutionId, CancellationToken ct = default)
+        => _qcGate.BuildPrefillAsync(inspectionExecutionId, ct);
+
     public async Task<GoodsReceiptDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
     {
         var entity = await _goodsReceipt.GetById(id, ct);
@@ -168,6 +190,18 @@ public class GoodsReceiptService : IGoodsReceiptService
             ReceiptNo = entity.ReceiptNo,
             WarehouseId = entity.WarehouseId
         };
+
+        // KTCL trước nhập kho (Guide #8): chặn cả khi sửa phiếu nhập kho thành phẩm,
+        // bỏ qua chính phiếu đang sửa khi cộng dồn số lượng đã nhập trước đó.
+        if (request.ReceiptType == ProductionReceiptType)
+        {
+            var gate = await _qcGate.ValidateProductionReceiptAsync(
+                request.ReferenceId, (lines ?? new List<GoodsReceiptLineRequest>()).Sum(l => l.Quantity), id, ct);
+            if (!gate.Succeeded)
+            {
+                return Result<GoodsReceiptDto>.Failure(gate.Error!);
+            }
+        }
 
         _mapper.Map(request, entity);
 

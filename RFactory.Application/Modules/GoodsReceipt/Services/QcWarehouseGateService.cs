@@ -1,0 +1,218 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using RFactory.Application.Modules.Administration.Services;
+using RFactory.Application.Modules.GoodsReceipt.DTOs;
+using RFactory.Application.Modules.Quality.Services;
+using RFactory.Infrastructure.Data;
+using RFactory.Shared.Results;
+using Entities = RFactory.Infrastructure.Entities;
+
+namespace RFactory.Application.Modules.GoodsReceipt.Services;
+
+/// <summary>
+/// Cổng kiểm soát "Kiểm tra chất lượng trước khi nhập kho thành phẩm" (Guide #8).
+/// Mọi luồng tạo/sửa Phiếu nhập kho thành phẩm (<c>ReceiptType = 2</c>) đều phải đi qua đây
+/// để bảo đảm Lệnh sản xuất đã được đồng ý nhập kho và số lượng nhập không vượt số lượng đã kiểm tra đạt.
+/// </summary>
+public class QcWarehouseGateService : IQcWarehouseGateService
+{
+    /// <summary>GoodsReceipt.ReceiptType = 2: Nhập kho thành phẩm từ sản xuất.</summary>
+    private const int ProductionReceiptType = 2;
+
+    private readonly RFactoryContext _context;
+
+    public QcWarehouseGateService(RFactoryContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<Result> ValidateProductionReceiptAsync(
+        ulong? productionOrderId,
+        decimal receiptQuantity,
+        ulong? excludeReceiptId = null,
+        CancellationToken ct = default)
+    {
+        var settings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
+
+        // Thiết lập đang tắt: không chặn nhập kho, giữ nguyên hành vi cũ.
+        if (!settings.RequireBeforeWarehouseReceipt) return Result.Success();
+
+        if (productionOrderId is null || productionOrderId.Value == 0)
+        {
+            return Result.Failure(
+                "Phiếu nhập kho thành phẩm phải chọn Lệnh sản xuất để đối chiếu Trạng thái kiểm tra chất lượng (KTCL).");
+        }
+
+        var order = await _context.ProductionOrders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == productionOrderId.Value && !o.IsDeleted, ct);
+
+        if (order is null)
+        {
+            return Result.Failure($"Không tìm thấy Lệnh sản xuất #{productionOrderId.Value} để đối chiếu Trạng thái KTCL.");
+        }
+
+        var evaluation = await ProductionQcStatusSync.EvaluateAsync(_context, order.Id, settings, ct);
+        var effectiveStatus = order.QcStatus ?? evaluation.QcStatus ?? ProductionQcStatus.NotInspected;
+
+        if (effectiveStatus != ProductionQcStatus.Approved)
+        {
+            return Result.Failure(
+                $"Lệnh sản xuất '{order.OrderNo}' chưa được đồng ý nhập kho " +
+                $"(Trạng thái KTCL: {ProductionQcStatus.Describe(effectiveStatus)}). " +
+                "Vui lòng kiểm tra chất lượng và chọn \"Đồng ý nhập kho\" trước khi lập Phiếu nhập kho thành phẩm.");
+        }
+
+        // Không có số lượng kiểm tra (dữ liệu cũ) thì chỉ chặn theo trạng thái, không chặn theo số lượng.
+        if (evaluation.ApprovedQuantity <= 0) return Result.Success();
+
+        var alreadyReceived = await GetReceivedQuantityAsync(order.Id, excludeReceiptId, ct);
+        var allowance = settings.DeductInspectedQtyOnReceipt
+            ? evaluation.ApprovedQuantity - alreadyReceived
+            : evaluation.ApprovedQuantity;
+
+        if (allowance < 0) allowance = 0;
+
+        if (receiptQuantity > allowance)
+        {
+            return Result.Failure(
+                $"Số lượng nhập kho ({receiptQuantity:#,0.####}) vượt quá số lượng được phép nhập kho ({allowance:#,0.####}). " +
+                $"Số lượng đã kiểm tra đạt: {evaluation.ApprovedQuantity:#,0.####}; " +
+                $"đã nhập kho trước đó: {alreadyReceived:#,0.####}.");
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result<GoodsReceiptQcPrefillDto>> BuildPrefillAsync(
+        ulong inspectionExecutionId,
+        CancellationToken ct = default)
+    {
+        var execution = await _context.InspectionExecutions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == inspectionExecutionId && !e.IsDeleted, ct);
+
+        if (execution is null)
+        {
+            return Result<GoodsReceiptQcPrefillDto>.Failure($"Không tìm thấy Phiếu kiểm tra #{inspectionExecutionId}.");
+        }
+
+        var settings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
+
+        Entities.ProductionOrder? order = null;
+        if (execution.ProductionOrderId is > 0)
+        {
+            var orderId = execution.ProductionOrderId!.Value;
+            order = await _context.ProductionOrders
+                .AsNoTracking()
+                .FirstOrDefaultAsync(o => o.Id == orderId && !o.IsDeleted, ct);
+        }
+
+        var productId = execution.ProductId ?? order?.ProductId ?? 0;
+        var product = productId == 0
+            ? null
+            : await _context.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId, ct);
+
+        long? unitId = product?.DefaultUnitId;
+        if (unitId is null && order?.UnitId is > 0) unitId = (long)order.UnitId!.Value;
+
+        Entities.Unit? unit = null;
+        if (unitId is > 0)
+        {
+            var unitKey = (ulong)unitId.Value;
+            unit = await _context.Units.AsNoTracking().FirstOrDefaultAsync(u => u.Id == unitKey, ct);
+        }
+
+        var completed = ProductionQcStatus.IsCompleted(execution);
+        var approved = ProductionQcStatus.IsApprovedForWarehouse(execution);
+        var quantity = ProductionQcStatus.InspectedQuantityOf(execution);
+        var received = order is null ? 0m : await GetReceivedQuantityAsync(order.Id, null, ct);
+        var remaining = quantity - received;
+        if (remaining < 0) remaining = 0;
+
+        string? blockReason = null;
+        if (!completed) blockReason = $"Phiếu kiểm tra chưa kết thúc (Trạng thái: {DescribeExecutionStatus(execution.Status)}).";
+        else if (!approved) blockReason = "Phiếu kiểm tra chưa được đồng ý nhập kho.";
+        else if (quantity <= 0) blockReason = "Phiếu kiểm tra chưa có số lượng đã kiểm tra chất lượng.";
+        else if (order is null) blockReason = "Phiếu kiểm tra chưa gắn với Lệnh sản xuất.";
+        else if (product is null) blockReason = "Không tìm thấy sản phẩm của phiếu kiểm tra.";
+        else if (settings.RequireBeforeWarehouseReceipt && settings.DeductInspectedQtyOnReceipt && remaining <= 0)
+            blockReason = "Lệnh sản xuất đã nhập kho đủ số lượng đã kiểm tra chất lượng.";
+
+        return Result<GoodsReceiptQcPrefillDto>.Success(new GoodsReceiptQcPrefillDto
+        {
+            InspectionExecutionId = execution.Id,
+            ExecutionNo = execution.ExecutionNo,
+            ProductionOrderId = order?.Id,
+            ProductionOrderNo = order?.OrderNo,
+            ProductId = productId,
+            ProductCode = product?.ProductCode,
+            ProductName = product?.ProductName,
+            UnitId = unitId is > 0 ? (ulong)unitId.Value : null,
+            UnitName = unit?.UnitName,
+            Quantity = quantity,
+            ReceivedQuantity = received,
+            RemainingQuantity = remaining,
+            LotNo = execution.LotNo,
+            ApprovedForWarehouse = approved,
+            QcStatus = approved ? ProductionQcStatus.Approved : ProductionQcStatus.Rejected,
+            QcStatusName = ProductionQcStatus.Describe(approved ? ProductionQcStatus.Approved : ProductionQcStatus.Rejected),
+            CompletedAt = execution.CompletedAt,
+            InspectorId = execution.InspectorId,
+            Remark = execution.Remark,
+            CanCreateReceipt = blockReason is null,
+            Message = blockReason,
+        });
+    }
+
+    /// <summary>
+    /// Tổng số lượng đã nhập kho thành phẩm của một Lệnh sản xuất (theo dòng phiếu nhập kho),
+    /// bỏ qua phiếu đang sửa để không tự chặn chính nó.
+    /// </summary>
+    private async Task<decimal> GetReceivedQuantityAsync(
+        ulong productionOrderId,
+        ulong? excludeReceiptId,
+        CancellationToken ct)
+    {
+        var referenceId = (long)productionOrderId;
+
+        // GoodsReceipt.Id là ulong còn GoodsReceiptDetail.GoodsReceiptId là long nên tách 2 truy vấn
+        // thay vì join trực tiếp trong LINQ (tránh lỗi suy luận kiểu của EF Core).
+        var receiptIds = await _context.GoodsReceipts.AsNoTracking()
+            .Where(r => !r.IsDeleted
+                        && r.ReceiptType == ProductionReceiptType
+                        && r.ReferenceId == referenceId)
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+
+        if (receiptIds.Count == 0) return 0m;
+
+        var receiptKeys = receiptIds.Select(id => (long)id).ToList();
+        var excludeKey = excludeReceiptId is null || excludeReceiptId.Value == 0
+            ? (long?)null
+            : (long)excludeReceiptId.Value;
+
+        var quantities = await _context.GoodsReceiptDetails.AsNoTracking()
+            .Where(d => !d.IsDeleted && receiptKeys.Contains(d.GoodsReceiptId))
+            .Select(d => new { d.GoodsReceiptId, d.Quantity })
+            .ToListAsync(ct);
+
+        return quantities
+            .Where(q => excludeKey is null || q.GoodsReceiptId != excludeKey.Value)
+            .Sum(q => q.Quantity);
+    }
+
+    private static string DescribeExecutionStatus(int status) => status switch
+    {
+        1 => "Chờ kiểm tra",
+        2 => "Đang kiểm tra",
+        3 => "Đạt",
+        4 => "Không đạt",
+        5 => "Đạt một phần",
+        6 => "Đã hủy",
+        _ => "Không xác định",
+    };
+}
