@@ -277,6 +277,10 @@ namespace RFactory.Application.Modules.Quality.Services
 
             if (!saveResult.Succeeded || saveResult.Data is null) return saveResult;
 
+            // KTCL trước nhập kho (Guide #8): đồng bộ lại Trạng thái KTCL của Lệnh sản xuất
+            // sau khi thêm phiếu kiểm tra.
+            await SyncProductionOrderQcStatusAsync(entity.ProductionOrderId, entity.CreatedBy, ct);
+
             if (qcRequest is not null)
             {
                 await PopulateSuggestedStatusAsync(saveResult.Data, qcRequest, ct);
@@ -293,17 +297,28 @@ namespace RFactory.Application.Modules.Quality.Services
                 return Result.Failure($"Inspection execution {id} was not found.");
             }
 
+            var productionOrderId = entity.ProductionOrderId;
+
             //var receiptId = (long)id;
             var items = await _result.Where(p => p.InspectionExecutionId == id, ct);
             // The lines belong to this receipt and nothing else, so they go with it instead of
             // blocking the delete — deleting is soft on both, and the pair moves together.
-            return await _unitOfWork.ExecuteAsync<Result>(async token =>
+            var deleteResult = await _unitOfWork.ExecuteAsync<Result>(async token =>
             {
                 await _result.DeleteRange(items, token);
 
                 await _repo.Delete(entity, token);
                 return Result.Success();
             }, ct);
+
+            if (deleteResult.Succeeded)
+            {
+                // KTCL trước nhập kho (Guide #8): xóa phiếu kiểm tra có thể làm Lệnh sản xuất
+                // quay lại trạng thái "Chưa kiểm tra".
+                await SyncProductionOrderQcStatusAsync(productionOrderId, entity.UpdatedBy ?? entity.CreatedBy, ct);
+            }
+
+            return deleteResult;
         }
 
         public async Task<List<InspectionExecutionDto>> GetAllAsync(CancellationToken ct = default)
@@ -407,6 +422,10 @@ namespace RFactory.Application.Modules.Quality.Services
 
             if (!updateResult.Succeeded || updateResult.Data is null) return updateResult;
 
+            // KTCL trước nhập kho (Guide #8): đồng bộ lại Trạng thái KTCL của Lệnh sản xuất
+            // sau khi sửa phiếu kiểm tra (kết quả / Đồng ý nhập kho / SL kiểm tra thay đổi).
+            await SyncProductionOrderQcStatusAsync(entity.ProductionOrderId, entity.UpdatedBy ?? entity.CreatedBy, ct);
+
             if (entity.InspectionRequestId.HasValue && entity.InspectionRequestId.Value > 0)
             {
                 var qcRequest = await _requestRepo.GetById(entity.InspectionRequestId.Value, ct);
@@ -429,6 +448,18 @@ namespace RFactory.Application.Modules.Quality.Services
             var (suggested, reason) = QualityInspectionRequestService.EvaluateSuggestedStatus(qcRequest.Status, linkedExecutions);
             dto.SuggestedRequestStatus = suggested;
             dto.SuggestedRequestStatusReason = reason;
+        }
+
+        /// <summary>
+        /// Đồng bộ Trạng thái KTCL của Lệnh sản xuất theo quy tắc trong Thiết lập hệ thống
+        /// (<c>QC.ProductionStatusRule</c>) sau mỗi lần thêm/sửa/xóa phiếu kiểm tra (Guide #8).
+        /// Không làm hỏng thao tác chính khi lệnh sản xuất không còn tồn tại.
+        /// </summary>
+        private async Task SyncProductionOrderQcStatusAsync(ulong? productionOrderId, string? actor, CancellationToken ct)
+        {
+            if (productionOrderId is null || productionOrderId.Value == 0) return;
+
+            await ProductionQcStatusSync.SyncAsync(_context, productionOrderId.Value, actor, ct);
         }
 
         public async Task<byte[]> ExportExcelAsync(ulong? inspectionPlanId = null, ulong? executionId = null, CancellationToken ct = default)
