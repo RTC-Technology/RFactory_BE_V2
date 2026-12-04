@@ -150,6 +150,7 @@ public static class DependencyInjection
         services.AddScoped<IProductionTeamEmployeeService, ProductionTeamEmployeeService>();
 
         //Quality
+        services.AddScoped<ISystemSettingService, SystemSettingService>();
         services.AddScoped<IQualityInspectionRequestService, QualityInspectionRequestService>();
         services.AddScoped<IQualitySpecificationService, QualitySpecificationService>();
         services.AddScoped<IQualitySpecificationItemService, QualitySpecificationItemService>();
