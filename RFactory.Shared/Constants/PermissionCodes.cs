@@ -949,4 +949,50 @@ public static class PermissionCodes
         public const string Delete = "production-plan-material-reservation-detail.delete";
         public const string Reserve = "production-plan-material-reservation-detail.reserve";
     }
+
+    #region Work Calendar
+    public static class WorkCalendar
+    {
+        public const string View = "work-calendar.view";
+        public const string Add = "work-calendar.add";
+        public const string Edit = "work-calendar.edit";
+        public const string Delete = "work-calendar.delete";
+        public const string Reserve = "work-calendar.reserve";
+    }
+    public static class WorkCalendarShift
+    {
+        public const string View = "work-calendar-shift.view";
+        public const string Add = "work-calendar-shift.add";
+        public const string Edit = "work-calendar-shift.edit";
+        public const string Delete = "work-calendar-shift.delete";
+        public const string Reserve = "work-calendar-shift.reserve";
+    }
+    public static class WorkCalendarException
+    {
+        public const string View = "work-calendar-exception.view";
+        public const string Add = "work-calendar-exception.add";
+        public const string Edit = "work-calendar-exception.edit";
+        public const string Delete = "work-calendar-exception.delete";
+        public const string Reserve = "work-calendar-exception.reserve";
+    }
+
+    public static class WorkCalendarExceptionShift
+    {
+        public const string View = "work-calendar-exception-shift.view";
+        public const string Add = "work-calendar-exception-shift.add";
+        public const string Edit = "work-calendar-exception-shift.edit";
+        public const string Delete = "work-calendar-exception-shift.delete";
+        public const string Reserve = "work-calendar-exception-shift.reserve";
+    }
+    public static class WorkCalendarAssignment
+    {
+        public const string View = "work-calendar-assignment.view";
+        public const string Add = "work-calendar-assignment.add";
+        public const string Edit = "work-calendar-assignment.edit";
+        public const string Delete = "work-calendar-assignment.delete";
+        public const string Reserve = "work-calendar-assignment.reserve";
+    }
+
+    #endregion
+
 }

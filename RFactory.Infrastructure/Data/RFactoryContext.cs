@@ -290,6 +290,16 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<WarehouseZone> WarehouseZones { get; set; }
 
+    public virtual DbSet<WorkCalendar> WorkCalendars { get; set; }
+
+    public virtual DbSet<WorkCalendarAssignment> WorkCalendarAssignments { get; set; }
+
+    public virtual DbSet<WorkCalendarException> WorkCalendarExceptions { get; set; }
+
+    public virtual DbSet<WorkCalendarExceptionShift> WorkCalendarExceptionShifts { get; set; }
+
+    public virtual DbSet<WorkCalendarShift> WorkCalendarShifts { get; set; }
+
     public virtual DbSet<WorkCenter> WorkCenters { get; set; }
 
     public virtual DbSet<Workshop> Workshops { get; set; }
@@ -5520,6 +5530,140 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
             entity.Property(e => e.WarehouseZoneCode).HasMaxLength(50);
             entity.Property(e => e.WarehouseZoneName).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<WorkCalendar>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("work_calendar", tb => tb.HasComment("Work Calendar"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => new { e.EffectiveFrom, e.EffectiveTo }, "IX_EffectiveDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => new { e.CalendarCode, e.IsDeleted }, "UX_CalendarCode").IsUnique();
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.CalendarCode)
+                .IsRequired()
+                .HasMaxLength(50);
+            entity.Property(e => e.CalendarDate).HasColumnType("datetime");
+            entity.Property(e => e.CalendarName)
+                .IsRequired()
+                .HasMaxLength(255);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Description).HasColumnType("text");
+            entity.Property(e => e.EffectiveFrom).HasColumnType("datetime");
+            entity.Property(e => e.EffectiveTo).HasColumnType("datetime");
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1=Draft, 2=Active, 3=Inactive");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<WorkCalendarAssignment>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("work_calendar_assignment", tb => tb.HasComment("Work Calendar Assignment"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => new { e.EffectiveFrom, e.EffectiveTo }, "IX_EffectiveDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => new { e.ObjectType, e.ObjectId }, "IX_Object");
+
+            entity.HasIndex(e => e.WorkCalendarId, "IX_WorkCalendarId");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.EffectiveFrom).HasColumnType("datetime");
+            entity.Property(e => e.EffectiveTo).HasColumnType("datetime");
+            entity.Property(e => e.ObjectType).HasComment("1=Factory, 2=Workshop, 3=WorkCenter");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<WorkCalendarException>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("work_calendar_exception", tb => tb.HasComment("Work Calendar Exceptions"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.ExceptionDate, "IX_ExceptionDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => new { e.WorkCalendarId, e.ExceptionDate, e.IsDeleted }, "UX_CalendarExceptionDate").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Description).HasColumnType("text");
+            entity.Property(e => e.ExceptionDate).HasColumnType("datetime");
+            entity.Property(e => e.ExceptionName)
+                .IsRequired()
+                .HasMaxLength(255);
+            entity.Property(e => e.ExceptionType).HasComment("1=Holiday, 2=CompensatoryDay, 3=SpecialWorkingDay");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<WorkCalendarExceptionShift>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("work_calendar_exception_shift", tb => tb.HasComment("Work Calendar Exception Shifts"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ShiftId, "IX_ShiftId");
+
+            entity.HasIndex(e => new { e.ExceptionId, e.ShiftId, e.IsDeleted }, "UX_ExceptionShift").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<WorkCalendarShift>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("work_calendar_shift", tb => tb.HasComment("Work Calendar Weekly Shifts"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ShiftId, "IX_ShiftId");
+
+            entity.HasIndex(e => new { e.WorkCalendarId, e.ShiftId, e.DayOfWeek, e.IsDeleted }, "UX_CalendarShiftDay").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.DayOfWeek).HasComment("1=Monday, 2=Tuesday,...,7=Sunday");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<WorkCenter>(entity =>

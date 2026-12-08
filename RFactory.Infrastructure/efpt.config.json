@@ -571,6 +571,26 @@
          "ObjectType": 0
       },
       {
+         "Name": "work_calendar",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_assignment",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_exception",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_exception_shift",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_shift",
+         "ObjectType": 0
+      },
+      {
          "Name": "work_center",
          "ObjectType": 0
       },
