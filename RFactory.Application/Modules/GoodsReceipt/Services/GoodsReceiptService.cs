@@ -50,7 +50,7 @@ public class GoodsReceiptService : IGoodsReceiptService
     private const int ProductionReceiptType = 2;
 
 
-    public async Task<Result<GoodsReceiptDto>> CreateAsync(CreateGoodsReceiptRequest request, CancellationToken ct = default)
+    public async Task<Result<GoodsReceiptDto>> CreateAsync(GoodsReceiptRequest request, CancellationToken ct = default)
     {
         var existing = await _goodsReceipt.FirstOrDefault(t => t.ReceiptNo == request.ReceiptNo, ct);
         if (existing is not null)
