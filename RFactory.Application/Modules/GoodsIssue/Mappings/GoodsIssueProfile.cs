@@ -10,8 +10,8 @@ public class GoodsIssueProfile : Profile
     {
         CreateMap<Entities.GoodsIssue, GoodsIssueDto>();
         //.ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id == true));
-        CreateMap<CreateGoodsIssueRequest, Entities.GoodsIssue>();
-        CreateMap<UpdateGoodsIssueRequest, Entities.GoodsIssue>();
+        CreateMap<GoodsIssueRequest, Entities.GoodsIssue>();
+        //CreateMap<UpdateGoodsIssueRequest, Entities.GoodsIssue>();
 
 
         CreateMap<Entities.GoodsIssueDetail, GoodsIssueDetailDto>();

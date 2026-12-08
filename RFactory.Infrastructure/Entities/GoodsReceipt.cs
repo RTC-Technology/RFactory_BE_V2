@@ -51,4 +51,9 @@ public partial class GoodsReceipt
     /// 1: Purchase; 2: Production; 3: Return; 4: Transfer In; 5: Adjustment
     /// </summary>
     public int ReceiptType { get; set; }
+
+    /// <summary>
+    /// 1=Draft, 2=Submitted, 3=Approved, 4=Rejected, 5=Processing, 6=Completed, 7=Cancelled
+    /// </summary>
+    public int? Status { get; set; }
 }

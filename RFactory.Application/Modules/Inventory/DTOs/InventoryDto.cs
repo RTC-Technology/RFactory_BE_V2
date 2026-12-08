@@ -315,8 +315,14 @@ namespace RFactory.Application.Modules.Inventory.DTOs
         Remove = 3
     }
 
-    public enum InventoryReservationReferenceType
+    public enum INVENTORY_RESERVATION_REFERENCE_TYPE
     {
         PRODUCTION_PLAN_MATERIAL,
+    }
+
+    public enum INVENTORY_RESERVATION_STATUS
+    {
+        ACTIVE,
+        RELEASED
     }
 }

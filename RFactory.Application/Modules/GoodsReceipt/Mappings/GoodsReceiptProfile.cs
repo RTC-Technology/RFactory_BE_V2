@@ -11,8 +11,8 @@ public class GoodsReceiptProfile : Profile
     {
         CreateMap<Entities.GoodsReceipt, GoodsReceiptDto>();
         //.ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id == true));
-        CreateMap<CreateGoodsReceiptRequest, Entities.GoodsReceipt>();
-        CreateMap<UpdateGoodsReceiptRequest, Entities.GoodsReceipt>();
+        CreateMap<GoodsReceiptRequest, Entities.GoodsReceipt>();
+        //CreateMap<UpdateGoodsReceiptRequest, Entities.GoodsReceipt>();
 
 
         CreateMap<Entities.GoodsReceiptDetail, GoodsReceiptDetailDto>();

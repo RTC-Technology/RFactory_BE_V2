@@ -52,7 +52,7 @@ public class GoodsReceiptController : ControllerBase
 
     [HttpPost]
     [RequirePermission(PermissionCodes.GoodsReceipt.Add)]
-    public async Task<ActionResult<ApiResponse<GoodsReceiptDto>>> Create(CreateGoodsReceiptRequest request, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<GoodsReceiptDto>>> Create(GoodsReceiptRequest request, CancellationToken ct)
     {
         try
         {
@@ -72,7 +72,7 @@ public class GoodsReceiptController : ControllerBase
 
     [HttpPut("{id:long}")]
     [RequirePermission(PermissionCodes.GoodsReceipt.Edit)]
-    public async Task<ActionResult<ApiResponse<GoodsReceiptDto>>> Update(ulong id, UpdateGoodsReceiptRequest request, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<GoodsReceiptDto>>> Update(ulong id, GoodsReceiptRequest request, CancellationToken ct)
     {
         var result = await _goodsReceiptServices.UpdateAsync(id, request, ct);
         if (!result.Succeeded)
@@ -94,5 +94,18 @@ public class GoodsReceiptController : ControllerBase
         }
 
         return Ok(ApiResponseFactory.Success<object?>(null, "Goods Receipt deleted."));
+    }
+
+    [HttpPut("approve/{id:long}")]
+    [RequirePermission(PermissionCodes.GoodsReceipt.Edit)]
+    public async Task<ActionResult<ApiResponse<GoodsReceiptDto>>> Approved(ulong id, GoodsReceiptRequest request, CancellationToken ct)
+    {
+        var result = await _goodsReceiptServices.ApprovedAsync(id, request, ct);
+        if (!result.Succeeded)
+        {
+            return NotFound(ApiResponseFactory.Fail(result.Error!, System.Net.HttpStatusCode.NotFound));
+        }
+
+        return Ok(ApiResponseFactory.Success(result.Data));
     }
 }

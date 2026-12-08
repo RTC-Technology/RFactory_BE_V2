@@ -2284,8 +2284,9 @@ namespace RFactory.Application.Modules.Production.Services
                                         WarehouseId = (long)lot.WarehouseId,
                                         InventoryLotId = (long)lot.InventoryLotId,
                                         Quantity = requestedQty,
-                                        ReferenceType = InventoryReservationReferenceType.PRODUCTION_PLAN_MATERIAL.ToString(),
-                                        ReferenceId = (long)detail.Id
+                                        ReferenceType = INVENTORY_RESERVATION_REFERENCE_TYPE.PRODUCTION_PLAN_MATERIAL.ToString(),
+                                        ReferenceId = (long)detail.Id,
+                                        Status = INVENTORY_RESERVATION_STATUS.ACTIVE.ToString()
                                     },
                                     ct);
 

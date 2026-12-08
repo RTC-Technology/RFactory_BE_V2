@@ -3,6 +3,7 @@ using RFactory.Application.Modules.GoodsIssue.DTOs;
 using RFactory.Application.Modules.GoodsReceipt.DTOs;
 using RFactory.Application.Modules.Inventory.DTOs;
 using RFactory.Application.Modules.Inventory.Services;
+using RFactory.Application.Modules.PurchaseOrder.DTOs;
 using RFactory.Infrastructure.Entities;
 using RFactory.Infrastructure.Persistence;
 using RFactory.Shared.Results;
@@ -30,7 +31,7 @@ public class GoodsReceiptService : IGoodsReceiptService
         IRepository<Entities.Inventory> inventory,
         IRepository<Entities.InventoryTransaction> transaction,
         IInventoryTransactionService transactionService,
-    IUnitOfWork unitOfWork,
+        IUnitOfWork unitOfWork,
         IMapper mapper)
     {
         _goodsReceipt = goodsReceipt;
@@ -42,7 +43,7 @@ public class GoodsReceiptService : IGoodsReceiptService
         _mapper = mapper;
     }
 
-    public async Task<Result<GoodsReceiptDto>> CreateAsync(CreateGoodsReceiptRequest request, CancellationToken ct = default)
+    public async Task<Result<GoodsReceiptDto>> CreateAsync(GoodsReceiptRequest request, CancellationToken ct = default)
     {
         var existing = await _goodsReceipt.FirstOrDefault(t => t.ReceiptNo == request.ReceiptNo, ct);
         if (existing is not null)
@@ -58,8 +59,7 @@ public class GoodsReceiptService : IGoodsReceiptService
             // Two saves rather than one: the lines need the id the database generates for
             // the receipt, which is only known once the receipt is in.
             await _goodsReceipt.Add(entity, token);
-            await _goodsReceiptDetail.AddRange(
-                lines.Select(line => ToLineEntity(line, entity.Id)).ToList(), token);
+            await _goodsReceiptDetail.AddRange(lines.Select(line => ToLineEntity(line, entity.Id)).ToList(), token);
 
             //Add inventory
             var inventories = await AddInventoryAsync(lines, token);
@@ -111,7 +111,7 @@ public class GoodsReceiptService : IGoodsReceiptService
                 Quantity = x.Quantity,
                 UnitId = (long)(x.DefaultUnitId ?? 0)
             }).ToList();
-            
+
 
             var transactionChanges = _transactionService.BuildTransactionChanges(oldLines, [], (line, action) => ToTransactionEntity(line, action, entity));
             if (transactionChanges.Count > 0) await _transaction.AddRange(transactionChanges, token);
@@ -129,7 +129,7 @@ public class GoodsReceiptService : IGoodsReceiptService
         return entity is null ? null : _mapper.Map<GoodsReceiptDto>(entity);
     }
 
-    public async Task<Result<GoodsReceiptDto>> UpdateAsync(ulong id, UpdateGoodsReceiptRequest request, CancellationToken ct = default)
+    public async Task<Result<GoodsReceiptDto>> UpdateAsync(ulong id, GoodsReceiptRequest request, CancellationToken ct = default)
     {
         var entity = await _goodsReceipt.GetById(id, ct);
         if (entity is null)
@@ -158,8 +158,7 @@ public class GoodsReceiptService : IGoodsReceiptService
         var foreign = keptIds.Where(lineId => stored.All(s => s.Id != lineId)).ToList();
         if (foreign.Count > 0)
         {
-            return Result<GoodsReceiptDto>.Failure(
-                $"Line(s) {string.Join(", ", foreign)} do not belong to Goods Receipt {id}.");
+            return Result<GoodsReceiptDto>.Failure($"Line(s) {string.Join(", ", foreign)} do not belong to Goods Receipt {id}.");
         }
 
         var oldReceipt = new Entities.GoodsReceipt
@@ -293,5 +292,18 @@ public class GoodsReceiptService : IGoodsReceiptService
             ActionType = (int)action,
             TransactionDate = DateTime.UtcNow
         };
+    }
+
+    public async Task<Result<GoodsReceiptDto>> ApprovedAsync(ulong id, GoodsReceiptRequest request, CancellationToken ct = default)
+    {
+        var entity = await _goodsReceipt.GetById(id, ct);
+        if (entity is null)
+        {
+            return Result<GoodsReceiptDto>.Failure($"Goods receipt {id} was not found.");
+        }
+
+        _mapper.Map(request, entity);
+        await _goodsReceipt.Update(entity, ct);
+        return Result<GoodsReceiptDto>.Success(_mapper.Map<GoodsReceiptDto>(entity));
     }
 }

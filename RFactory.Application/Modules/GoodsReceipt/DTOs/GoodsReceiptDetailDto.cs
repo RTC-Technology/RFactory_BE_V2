@@ -37,6 +37,7 @@ public class GoodsReceiptDetailDto
 
     //public int? DefaultUnitId { get; set; }
     public decimal? DefaultQuantity { get; set; }
+    public long? PurchaseOrderDetailId { get; set; }
 }
 
 public class CreateGoodsReceiptDetailRequest
@@ -51,6 +52,9 @@ public class CreateGoodsReceiptDetailRequest
     public decimal ReceivedQty { get; set; }
     public decimal? UnitPrice { get; set; }
     public string? Remark { get; set; }
+    public int? DefaultUnitId { get; set; }
+    public decimal? DefaultQuantity { get; set; }
+    public long? PurchaseOrderDetailId { get; set; }
 }
 
 public class UpdatesGoodsReceiptDetailRequest
@@ -66,4 +70,7 @@ public class UpdatesGoodsReceiptDetailRequest
     public decimal ReceivedQty { get; set; }
     public decimal? UnitPrice { get; set; }
     public string? Remark { get; set; }
+    public int? DefaultUnitId { get; set; }
+    public decimal? DefaultQuantity { get; set; }
+    public long? PurchaseOrderDetailId { get; set; }
 }

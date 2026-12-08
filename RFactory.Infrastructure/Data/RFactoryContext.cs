@@ -1164,24 +1164,51 @@ public partial class RFactoryContext : DbContext
                 .ToTable("goods_issue", tb => tb.HasComment("Base Template Table"))
                 .UseCollation("utf8mb4_unicode_ci");
 
+            entity.HasIndex(e => e.CalculationGroupId, "IX_CalculationGroupId");
+
             entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
 
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionOrderId, "IX_ProductionOrderId");
+
+            entity.HasIndex(e => e.ProductionPlanId, "IX_ProductionPlanId");
+
+            entity.HasIndex(e => e.Status, "IX_Status");
 
             entity.HasIndex(e => e.IssueNo, "IssueNo").IsUnique();
 
             entity.Property(e => e.Id).HasComment("Primary Key");
             entity.Property(e => e.ApprovedDate).HasColumnType("datetime");
+            entity.Property(e => e.CalculationGroupId).HasComment("Production plan calculation group");
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("datetime");
+            entity.Property(e => e.FactoryId).HasComment("Factory requesting materials");
             entity.Property(e => e.IssueDate).HasColumnType("datetime");
             entity.Property(e => e.IssueNo).HasMaxLength(50);
+            entity.Property(e => e.IssueType).HasComment("1=Purchase Return, 2=Production Material Issue, 3=Transfer Out, 4=Sales Issue, 5=Adjustment, 99=Other");
             entity.Property(e => e.PostedDate).HasColumnType("datetime");
+            entity.Property(e => e.ProductionOrderId).HasComment("Related production order");
+            entity.Property(e => e.ProductionPlanId).HasComment("Related production plan");
             entity.Property(e => e.ReferenceType).HasMaxLength(50);
+            entity.Property(e => e.RejectedBy).HasComment("User who rejects the request");
+            entity.Property(e => e.RejectedDate)
+                .HasComment("Request rejection date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.RejectedReason)
+                .HasComment("Reason for rejection")
+                .HasColumnType("text");
             entity.Property(e => e.Remark).HasColumnType("text");
-            entity.Property(e => e.Status).HasComment("1: Purchase; 2: Production; 3: Return; 4: Transfer In; 5: Adjustment");
+            entity.Property(e => e.RequestBy).HasComment("User who creates the issue request");
+            entity.Property(e => e.RequestDate)
+                .HasComment("Issue request date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.RequiredDate)
+                .HasComment("Required material delivery date")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Status).HasComment("1=Draft, 2=Submitted, 3=Approved, 4=Rejected, 5=Processing, 6=Completed, 7=Cancelled");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
@@ -1196,17 +1223,32 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
 
+            entity.HasIndex(e => e.InventoryLotId, "IX_InventoryLotId");
+
+            entity.HasIndex(e => e.InventoryReservationId, "IX_InventoryReservationId");
+
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
+            entity.HasIndex(e => e.ProductionPlanMaterialId, "IX_ProductionPlanMaterialId");
+
             entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.ApprovedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Approved issue quantity");
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("datetime");
             entity.Property(e => e.DefaultQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.InventoryLotId).HasComment("Related inventory lot ID");
+            entity.Property(e => e.InventoryReservationId).HasComment("Related inventory reservation ID");
             entity.Property(e => e.LotNo).HasMaxLength(100);
+            entity.Property(e => e.ProductionPlanMaterialId).HasComment("Related production material ID");
             entity.Property(e => e.Quantity).HasPrecision(18, 6);
             entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.RequestedQty)
+                .HasPrecision(18, 6)
+                .HasComment("Requested issue quantity");
             entity.Property(e => e.SerialNo).HasMaxLength(100);
             entity.Property(e => e.UnitPrice).HasPrecision(18, 6);
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
@@ -1225,8 +1267,6 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
-            entity.HasIndex(e => e.ReceiptNo, "ReceiptNo").IsUnique();
-
             entity.Property(e => e.Id).HasComment("Primary Key");
             entity.Property(e => e.ApprovedDate).HasColumnType("datetime");
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
@@ -1241,6 +1281,7 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.ReceiptType).HasComment("1: Purchase; 2: Production; 3: Return; 4: Transfer In; 5: Adjustment");
             entity.Property(e => e.ReferenceType).HasMaxLength(50);
             entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.Status).HasComment("1=Draft, 2=Submitted, 3=Approved, 4=Rejected, 5=Processing, 6=Completed, 7=Cancelled");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });

@@ -46,4 +46,29 @@ public partial class GoodsIssueDetail
     public int? DefaultUnitId { get; set; }
 
     public decimal? DefaultQuantity { get; set; }
+
+    /// <summary>
+    /// Requested issue quantity
+    /// </summary>
+    public decimal RequestedQty { get; set; }
+
+    /// <summary>
+    /// Approved issue quantity
+    /// </summary>
+    public decimal ApprovedQty { get; set; }
+
+    /// <summary>
+    /// Related inventory lot ID
+    /// </summary>
+    public long? InventoryLotId { get; set; }
+
+    /// <summary>
+    /// Related inventory reservation ID
+    /// </summary>
+    public long? InventoryReservationId { get; set; }
+
+    /// <summary>
+    /// Related production material ID
+    /// </summary>
+    public ulong? ProductionPlanMaterialId { get; set; }
 }

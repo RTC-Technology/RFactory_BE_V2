@@ -317,15 +317,15 @@ public class InventoryReservationService : IInventoryReservationService
                         transaction,
                         cancellationToken: ct));
 
-            if (inventory == null)
-            {
-                throw new InvalidOperationException("Không tìm thấy dòng tồn kho tương ứng.");
-            }
+            //if (inventory == null)
+            //{
+            //    throw new InvalidOperationException("Không tìm thấy dòng tồn kho tương ứng.");
+            //}
 
-            if (inventory.ReservedQuantity < quantity)
-            {
-                throw new InvalidOperationException("ReservedQuantity không đủ để nhả hàng.");
-            }
+            //if (inventory.ReservedQuantity < quantity)
+            //{
+            //    throw new InvalidOperationException("ReservedQuantity không đủ để nhả hàng.");
+            //}
 
             // ==========================================
             // 3. Cập nhật Inventory Reservation
@@ -333,7 +333,7 @@ public class InventoryReservationService : IInventoryReservationService
 
             var remainingReservationQty = reservation.Quantity - quantity;
 
-            var newStatus = remainingReservationQty == 0 ? "Released" : "Active";
+            var newStatus = remainingReservationQty == 0 ? INVENTORY_RESERVATION_STATUS.RELEASED.ToString() : INVENTORY_RESERVATION_STATUS.ACTIVE.ToString();
 
             const string updateReservationSql = """
                 UPDATE inventory_reservation
@@ -368,32 +368,32 @@ public class InventoryReservationService : IInventoryReservationService
             // 4. Cập nhật Inventory
             // ==========================================
 
-            const string updateInventorySql = """
-                UPDATE inventory
-                SET
-                    ReservedQuantity = ReservedQuantity - @Quantity,
-                    AvailableQuantity = AvailableQuantity + @Quantity,
-                    UpdatedDate = CURRENT_TIMESTAMP
-                WHERE Id = @InventoryLotId
-                  AND ReservedQuantity >= @Quantity;
-                """;
+            //const string updateInventorySql = """
+            //    UPDATE inventory
+            //    SET
+            //        ReservedQuantity = ReservedQuantity - @Quantity,
+            //        AvailableQuantity = AvailableQuantity + @Quantity,
+            //        UpdatedDate = CURRENT_TIMESTAMP
+            //    WHERE Id = @InventoryLotId
+            //      AND ReservedQuantity >= @Quantity;
+            //    """;
 
-            var inventoryAffected =
-                await connection.ExecuteAsync(
-                    new CommandDefinition(
-                        updateInventorySql,
-                        new
-                        {
-                            Quantity = quantity,
-                            InventoryLotId = reservation.InventoryLotId
-                        },
-                        transaction,
-                        cancellationToken: ct));
+            //var inventoryAffected =
+            //    await connection.ExecuteAsync(
+            //        new CommandDefinition(
+            //            updateInventorySql,
+            //            new
+            //            {
+            //                Quantity = quantity,
+            //                InventoryLotId = reservation.InventoryLotId
+            //            },
+            //            transaction,
+            //            cancellationToken: ct));
 
-            if (inventoryAffected != 1)
-            {
-                throw new InvalidOperationException("Không thể cập nhật số lượng tồn kho.");
-            }
+            //if (inventoryAffected != 1)
+            //{
+            //    throw new InvalidOperationException("Không thể cập nhật số lượng tồn kho.");
+            //}
 
             // ==========================================
             // 5. Commit
