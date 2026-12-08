@@ -278,7 +278,13 @@ public class PreWarehouseQcGateTests
 
     [Theory]
     [InlineData(QcWarehouseGateService.ProductionOrderReferenceType, 5UL, 5UL)]
-    [InlineData("ProductionOrder", 5UL, 5UL)]
+    // Bản FE gửi lên không nhất thiết đúng hoa/thường; nhãn Lệnh sản xuất chỉ cần không
+    // trùng nhãn Phiếu kiểm tra là ReferenceId được giữ nguyên.
+    [InlineData("productionorder", 5UL, 5UL)]
+    // Gần giống nhãn cũ nhưng KHÔNG phải nhãn cũ: so khớp phải là so cả chuỗi, không phải
+    // "chứa inspection" — nếu nới lỏng, id 5 sẽ bị đi tra bảng Phiếu kiểm tra rồi trả về null
+    // và cổng báo "không tìm thấy Lệnh sản xuất" cho một phiếu vốn hợp lệ.
+    [InlineData("inspection execution", 5UL, 5UL)]
     [InlineData("", 5UL, 5UL)]
     [InlineData(null, 5UL, 5UL)]
     [InlineData(QcWarehouseGateService.InspectionExecutionReferenceType, 7UL, 1UL)]
