@@ -744,7 +744,7 @@ public class PreWarehouseQcGateTests
         using var scope = new TestScope();
         var service = NewGoodsReceiptService(scope);
 
-        var result = await service.CreateAsync(new CreateGoodsReceiptRequest
+        var result = await service.CreateAsync(new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00001",
             WarehouseId = 1,
@@ -782,7 +782,7 @@ public class PreWarehouseQcGateTests
         await scope.Context.SaveChangesAsync();
 
         var service = NewGoodsReceiptService(scope);
-        var result = await service.CreateAsync(new CreateGoodsReceiptRequest
+        var result = await service.CreateAsync(new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00002",
             WarehouseId = 1,
@@ -813,7 +813,7 @@ public class PreWarehouseQcGateTests
         await scope.Context.SaveChangesAsync();
 
         var service = NewGoodsReceiptService(scope);
-        var created = await service.CreateAsync(new CreateGoodsReceiptRequest
+        var created = await service.CreateAsync(new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00003",
             WarehouseId = 1,
@@ -829,7 +829,7 @@ public class PreWarehouseQcGateTests
         Assert.True(created.Succeeded);
 
         // Sửa riêng phần đầu phiếu: payload không gửi lại ReceiptType/ReferenceType/ReferenceId.
-        var updated = await service.UpdateAsync(created.Data!.Id, new UpdateGoodsReceiptRequest
+        var updated = await service.UpdateAsync(created.Data!.Id, new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00003",
             WarehouseId = 1,
@@ -860,7 +860,7 @@ public class PreWarehouseQcGateTests
         await scope.Context.SaveChangesAsync();
 
         var service = NewGoodsReceiptService(scope);
-        var created = await service.CreateAsync(new CreateGoodsReceiptRequest
+        var created = await service.CreateAsync(new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00004",
             WarehouseId = 1,
@@ -877,7 +877,7 @@ public class PreWarehouseQcGateTests
 
         // ReceiptType để trống (0) trong payload: phiếu đang lưu vẫn là phiếu thành phẩm, nên cổng
         // phải chạy và chặn 200 so với 100 đã kiểm tra đạt.
-        var updated = await service.UpdateAsync(created.Data!.Id, new UpdateGoodsReceiptRequest
+        var updated = await service.UpdateAsync(created.Data!.Id, new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00004",
             WarehouseId = 1,
@@ -932,7 +932,7 @@ public class PreWarehouseQcGateTests
 
         // Bản FE mới gửi nhãn 'ProductionOrder' nhưng vẫn giữ nguyên id Phiếu kiểm tra. Đổi nhãn mà
         // không đổi id sẽ khiến cổng đi tìm Lệnh sản xuất #7 (không tồn tại) thay vì Lệnh #1.
-        var updated = await service.UpdateAsync(1, new UpdateGoodsReceiptRequest
+        var updated = await service.UpdateAsync(1, new GoodsReceiptRequest
         {
             ReceiptNo = "PNK00006",
             WarehouseId = 1,
