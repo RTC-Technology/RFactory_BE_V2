@@ -1,13 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using RFactory.Application.Modules.Administration.DTOs;
 using RFactory.Application.Modules.Administration.Services;
+using RFactory.Application.Modules.GoodsReceipt.DTOs;
 using RFactory.Application.Modules.GoodsReceipt.Services;
+using RFactory.Application.Modules.Inventory.DTOs;
+using RFactory.Application.Modules.Inventory.Services;
+using RFactory.Application.Modules.Production.DTOs;
+using RFactory.Application.Modules.Production.Services;
 using RFactory.Application.Modules.Quality.Services;
 using RFactory.Infrastructure.Entities;
 using RFactory.Shared.Exceptions;
+using RFactory.Shared.Results;
 using Xunit;
 
 namespace RFactory.Tests;
@@ -634,5 +642,169 @@ public class PreWarehouseQcGateTests
             "tester");
 
         Assert.Equal(new List<string> { "Passed" }, saved.AutoCreateReceiptBy);
+    }
+
+    // ─── Một nguồn sự thật cho Trạng thái KTCL ──────────────────────────────────
+    // Cột production_order.QcStatus chỉ là bản sao để hiển thị; cổng phải luôn đọc Phiếu kiểm tra.
+
+    [Fact]
+    public async Task ValidateProductionReceipt_IgnoresStoredApprovedStatus_WhenInspectionsRejected()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        // Ai đó đã sửa tay cột QcStatus thành "Đồng ý nhập kho".
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+
+        // Nhưng phiếu kiểm tra kết luận "Không đồng ý nhập kho".
+        scope.Context.InspectionExecutions.Add(Execution(1, 4, 100m, false));
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+        var result = await gate.ValidateProductionReceiptAsync(1, 10m);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("chưa được đồng ý nhập kho", result.Error);
+    }
+
+    [Fact]
+    public async Task ValidateProductionReceipt_UsesInspections_WhenStoredStatusIsStale()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        // Cột QcStatus còn "Chưa kiểm tra" (dữ liệu cũ chưa được đồng bộ lại).
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.NotInspected);
+
+        scope.Context.InspectionExecutions.Add(Execution(1, 3, 100m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var gate = new QcWarehouseGateService(scope.Context);
+        var result = await gate.ValidateProductionReceiptAsync(1, 100m);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task BulkUpdateQcStatus_WhenGateEnabled_RefusesManualOverride()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.NotInspected);
+
+        var service = new ProductionOrderService(scope.Context, scope.Mapper);
+
+        var error = await Assert.ThrowsAsync<BusinessException>(() =>
+            service.BulkUpdateQcStatusAsync(
+                new ProductionOrderBulkQcStatusRequest
+                {
+                    OrderIds = new List<ulong> { 1 },
+                    QcStatus = ProductionQcStatus.Approved,
+                },
+                "tester"));
+
+        Assert.Contains("tính tự động từ Phiếu kiểm tra", error.Message);
+
+        var order = await scope.Context.ProductionOrders.FindAsync(1UL);
+        Assert.Equal(ProductionQcStatus.NotInspected, order!.QcStatus);
+    }
+
+    [Fact]
+    public async Task BulkUpdateQcStatus_WhenGateDisabled_StillUpdatesStatus()
+    {
+        using var scope = new TestScope();
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.NotInspected);
+
+        var service = new ProductionOrderService(scope.Context, scope.Mapper);
+        var updated = await service.BulkUpdateQcStatusAsync(
+            new ProductionOrderBulkQcStatusRequest
+            {
+                OrderIds = new List<ulong> { 1 },
+                QcStatus = ProductionQcStatus.Approved,
+            },
+            "tester");
+
+        Assert.Equal(1, updated);
+
+        var order = await scope.Context.ProductionOrders.FindAsync(1UL);
+        Assert.Equal(ProductionQcStatus.Approved, order!.QcStatus);
+    }
+
+    // ─── Một nguồn sự thật cho số lượng ─────────────────────────────────────────
+    // "Số lượng nhận" chỉ là bản sao của "Số lượng"; cổng KTCL, tồn kho và quy đổi đơn vị đều tính
+    // trên Quantity, nên hai con số khác nhau sẽ để lọt phiếu nhập vượt số lượng đã kiểm tra.
+
+    [Fact]
+    public async Task CreateReceipt_MirrorsReceivedQuantityFromQuantity()
+    {
+        using var scope = new TestScope();
+        var service = NewGoodsReceiptService(scope);
+
+        var result = await service.CreateAsync(new CreateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00001",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            ReceiptType = 1,
+            GoodsReceiptDetails = new List<GoodsReceiptLineRequest>
+            {
+                new()
+                {
+                    ProductId = 1,
+                    UnitId = 1,
+                    LocationId = 1,
+                    LotNo = "LOT01",
+                    Quantity = 10m,
+                    // Người dùng sửa tay "Số lượng nhận" lệch khỏi "Số lượng".
+                    ReceivedQty = 40m,
+                },
+            },
+        });
+
+        Assert.True(result.Succeeded);
+
+        var line = await scope.Context.GoodsReceiptDetails.FirstAsync();
+        Assert.Equal(10m, line.Quantity);
+        Assert.Equal(10m, line.ReceivedQty);
+    }
+
+    /// <summary>
+    /// <see cref="GoodsReceiptService"/> trên kho InMemory; phần sinh bút toán kho được thay bằng
+    /// stub vì test này chỉ quan tâm số lượng trên dòng phiếu.
+    /// </summary>
+    private static GoodsReceiptService NewGoodsReceiptService(TestScope scope)
+        => new(
+            scope.Repo<GoodsReceipt>(),
+            scope.Repo<GoodsReceiptDetail>(),
+            scope.Repo<Inventory>(),
+            scope.Repo<InventoryTransaction>(),
+            new StubInventoryTransactionService(),
+            scope.UnitOfWork,
+            scope.Mapper,
+            new QcWarehouseGateService(scope.Context));
+
+    private sealed class StubInventoryTransactionService : IInventoryTransactionService
+    {
+        public Task<List<InventoryTransactionDto>> GetAllAsync(CancellationToken ct = default)
+            => Task.FromResult(new List<InventoryTransactionDto>());
+
+        public Task<InventoryTransactionDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+            => Task.FromResult<InventoryTransactionDto?>(null);
+
+        public Task<Result<InventoryTransactionDto>> CreateAsync(
+            CreateInventoryTransactionRequest request, CancellationToken ct = default)
+            => Task.FromResult(Result<InventoryTransactionDto>.Failure("not used"));
+
+        public Task<Result<InventoryTransactionDto>> UpdateAsync(
+            ulong id, UpdateInventoryTransactionRequest request, CancellationToken ct = default)
+            => Task.FromResult(Result<InventoryTransactionDto>.Failure("not used"));
+
+        public Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+            => Task.FromResult(Result.Failure("not used"));
+
+        public List<InventoryTransaction> BuildTransactionChanges(
+            IEnumerable<CreateInventoryTransactionRequest> oldLines,
+            IEnumerable<CreateInventoryTransactionRequest> newLines,
+            Func<CreateInventoryTransactionRequest, InventoryTransactionActionType, InventoryTransaction> createTransaction,
+            CancellationToken ct = default)
+            => new();
     }
 }

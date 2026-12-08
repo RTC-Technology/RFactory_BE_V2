@@ -47,8 +47,31 @@ public class QcWarehouseGateService : IQcWarehouseGateService
         ulong? excludeReceiptId = null,
         CancellationToken ct = default)
     {
+        // Khoá dòng Lệnh sản xuất TRƯỚC mọi câu SELECT (kể cả câu đọc thiết lập): trong
+        // REPEATABLE READ, ảnh chụp dữ liệu được chốt ở lần đọc không khoá đầu tiên, nên đọc gì
+        // trước khi có khoá là đọc đúng bản cũ mà người lập phiếu trước vừa sửa.
+        await LockProductionOrderAsync(productionOrderId, ct);
+
         var settings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
         return await ValidateAsync(productionOrderId, receiptQuantity, excludeReceiptId, settings, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task LockProductionOrderAsync(ulong? productionOrderId, CancellationToken ct = default)
+    {
+        if (productionOrderId is null || productionOrderId.Value == 0) return;
+
+        // Provider không phải CSDL quan hệ (InMemory khi chạy unit test) không có transaction
+        // lẫn câu lệnh SQL thô — bỏ qua thay vì làm hỏng luồng kiểm tra.
+        if (!_context.Database.IsRelational()) return;
+
+        // Ngoài transaction, khoá InnoDB được nhả ngay khi câu lệnh kết thúc: vô nghĩa.
+        if (_context.Database.CurrentTransaction is null) return;
+
+        await _context.Database.ExecuteSqlRawAsync(
+            "SELECT `Id` FROM `production_order` WHERE `Id` = {0} FOR UPDATE",
+            new object[] { productionOrderId.Value },
+            ct);
     }
 
     public async Task<Result> ValidateProductionReceiptForReferenceAsync(
@@ -132,7 +155,12 @@ public class QcWarehouseGateService : IQcWarehouseGateService
         }
 
         var evaluation = await ProductionQcStatusSync.EvaluateAsync(_context, order.Id, settings, ct);
-        var effectiveStatus = order.QcStatus ?? evaluation.QcStatus ?? ProductionQcStatus.NotInspected;
+
+        // Trạng thái KTCL hiệu lực LUÔN suy ra từ Phiếu kiểm tra. Cột production_order.QcStatus chỉ
+        // là bản sao để hiển thị (ProductionQcStatusSync ghi lại sau mỗi lần kiểm tra), nên tin vào
+        // nó là mở đường cho một lần sửa tay mở khoá cổng mà không có kết quả kiểm tra nào chống lưng
+        // — và lần kiểm tra kế tiếp lại âm thầm ghi đè ngược.
+        var effectiveStatus = evaluation.QcStatus ?? ProductionQcStatus.NotInspected;
 
         if (effectiveStatus != ProductionQcStatus.Approved)
         {

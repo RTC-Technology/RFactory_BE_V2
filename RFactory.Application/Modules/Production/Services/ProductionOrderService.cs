@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using RFactory.Shared.Exceptions;
+using RFactory.Application.Modules.Administration.Services;
 using RFactory.Application.Modules.Production.DTOs;
 using RFactory.Infrastructure.Data;
 using RFactory.Infrastructure.Entities;
@@ -1206,6 +1207,18 @@ public class ProductionOrderService : IProductionOrderService
         if (request.QcStatus is < 0 or > 2)
         {
             throw new BusinessException("Trạng thái KTCL không hợp lệ (0 = Chưa kiểm tra, 1 = Đồng ý nhập kho, 2 = Không đồng ý nhập kho).");
+        }
+
+        // Bật "KTCL trước nhập kho" thì Trạng thái KTCL chỉ còn là kết quả suy ra từ Phiếu kiểm tra:
+        // cổng đọc thẳng phiếu kiểm tra còn ProductionQcStatusSync ghi đè cột này sau mỗi lần kiểm tra.
+        // Sửa tay lúc đó hoặc bị cổng bỏ qua, hoặc bị lần kiểm tra kế tiếp ghi đè ngược — cả hai đều
+        // làm người dùng tin nhầm là đã mở được cổng, nên chặn hẳn và chỉ đúng đường đi hợp lệ.
+        var qcSettings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
+        if (qcSettings.RequireBeforeWarehouseReceipt)
+        {
+            throw new BusinessException(
+                "Thiết lập \"Kiểm tra chất lượng trước khi nhập kho\" đang bật: Trạng thái KTCL được tính " +
+                "tự động từ Phiếu kiểm tra chất lượng. Vui lòng cập nhật kết quả kiểm tra thay vì sửa tay.");
         }
 
         var ids = request.OrderIds.Distinct().ToList();
