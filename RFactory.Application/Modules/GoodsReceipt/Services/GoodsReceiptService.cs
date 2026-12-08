@@ -75,6 +75,13 @@ public class GoodsReceiptService : IGoodsReceiptService
         {
             if (request.ReceiptType == ProductionReceiptType)
             {
+                // Trước khi tin vào phép so sánh tổng: xem FindNegativeQuantityLine.
+                var negativeLine = FindNegativeQuantityLine(lines);
+                if (negativeLine is not null)
+                {
+                    return Result<GoodsReceiptDto>.Failure(negativeLine);
+                }
+
                 await _qcGate.LockProductionOrderAsync(productionOrderId, token);
 
                 var gate = await _qcGate.ValidateProductionReceiptForReferenceAsync(
@@ -207,18 +214,48 @@ public class GoodsReceiptService : IGoodsReceiptService
         //
         // Như ở CreateAsync: kiểm tra bên trong transaction, mở đầu bằng khoá dòng Lệnh sản xuất để
         // hai phiếu sửa/lập đồng thời cho cùng một lệnh không cùng tính trên số liệu cũ.
-        var productionOrderId = request.ReceiptType == ProductionReceiptType
-            ? await _qcGate.ResolveProductionOrderIdAsync(request.ReferenceType, request.ReferenceId, ct)
+        //
+        // Payload thiếu ReceiptType/ReferenceType/ReferenceId thì giữ nguyên giá trị đang lưu.
+        // ReferenceId là thứ cổng dùng để cộng dồn số lượng đã nhập của Lệnh sản xuất, nên xoá trắng
+        // nó — hoặc để ReceiptType về 0 nên phiếu thôi là phiếu thành phẩm — sẽ khiến chính phiếu này
+        // không còn được tính, và lệnh đó lại nhập kho vượt số lượng đã kiểm tra thêm một lần nữa.
+        var receiptType = request.ReceiptType == 0 ? entity.ReceiptType : request.ReceiptType;
+        var referenceType = request.ReferenceType ?? entity.ReferenceType;
+        // Request dùng ulong? còn entity giữ long?: quy về một kiểu trước khi trộn hai nguồn.
+        var storedReferenceId = entity.ReferenceId is > 0 ? (ulong)entity.ReferenceId.Value : (ulong?)null;
+        var referenceId = request.ReferenceId is > 0 ? request.ReferenceId : storedReferenceId;
+
+        // Bản FE cũ lập phiếu thành phẩm với ReferenceType = 'InspectionExecution' và ReferenceId là
+        // Phiếu kiểm tra. Bản mới chuẩn hoá nhãn thành 'ProductionOrder' nhưng vẫn gửi lại đúng id đó,
+        // nên nếu chỉ nhãn đổi mà id giữ nguyên thì phải giữ nhãn cũ: đổi sang 'ProductionOrder' sẽ
+        // biến id Phiếu kiểm tra thành id Lệnh sản xuất và cổng đối chiếu nhầm lệnh.
+        if (referenceId is not null
+            && referenceId == storedReferenceId
+            && QcWarehouseGateService.IsInspectionExecutionReference(entity.ReferenceType)
+            && !QcWarehouseGateService.IsInspectionExecutionReference(referenceType))
+        {
+            referenceType = entity.ReferenceType;
+        }
+
+        var productionOrderId = receiptType == ProductionReceiptType
+            ? await _qcGate.ResolveProductionOrderIdAsync(referenceType, referenceId, ct)
             : null;
 
         return await _unitOfWork.ExecuteAsync(async token =>
         {
-            if (request.ReceiptType == ProductionReceiptType)
+            if (receiptType == ProductionReceiptType)
             {
+                // Trước khi tin vào phép so sánh tổng: xem FindNegativeQuantityLine.
+                var negativeLine = FindNegativeQuantityLine(lines);
+                if (negativeLine is not null)
+                {
+                    return Result<GoodsReceiptDto>.Failure(negativeLine);
+                }
+
                 await _qcGate.LockProductionOrderAsync(productionOrderId, token);
 
                 var gate = await _qcGate.ValidateProductionReceiptForReferenceAsync(
-                    request.ReferenceType, request.ReferenceId,
+                    referenceType, referenceId,
                     (lines ?? new List<GoodsReceiptLineRequest>()).Sum(l => l.Quantity), id, token);
                 if (!gate.Succeeded)
                 {
@@ -227,6 +264,12 @@ public class GoodsReceiptService : IGoodsReceiptService
             }
 
             _mapper.Map(request, entity);
+
+            // AutoMapper vừa ghi null/0 đè lên những trường payload không gửi; trả lại giá trị đã lưu
+            // để phiếu không bị cắt khỏi Lệnh sản xuất chỉ vì một lần sửa riêng phần đầu phiếu.
+            entity.ReceiptType = receiptType;
+            entity.ReferenceType = referenceType;
+            entity.ReferenceId = referenceId is null ? null : (long)referenceId.Value;
 
             await _goodsReceipt.Update(entity, token);
 
@@ -305,6 +348,27 @@ public class GoodsReceiptService : IGoodsReceiptService
     /// </summary>
     private static void MirrorReceivedQuantity(Entities.GoodsReceiptDetail detail)
         => detail.ReceivedQty = detail.Quantity;
+
+    /// <summary>
+    /// Cổng KTCL so TỔNG số lượng của phiếu với số lượng được phép nhập, nên một dòng âm có thể bù
+    /// cho một dòng vượt: [500, -400] cộng lại vừa 100 trong khi 500 thực sự vào kho. Không có dòng
+    /// âm thì tổng không thể nhỏ hơn dòng lớn nhất, và phép so sánh của cổng mới đúng là chặn được
+    /// từng dòng. Lưới nhập liệu đã chặn sẵn (`[min]="0"`), đây là chốt cho client gọi thẳng API.
+    /// </summary>
+    private static string? FindNegativeQuantityLine(List<GoodsReceiptLineRequest>? lines)
+    {
+        if (lines is null) return null;
+
+        for (var index = 0; index < lines.Count; index++)
+        {
+            if (lines[index].Quantity < 0)
+            {
+                return $"Số lượng nhập kho của dòng {index + 1} không được âm ({lines[index].Quantity:#,0.####}).";
+            }
+        }
+
+        return null;
+    }
 
     private Entities.Inventory ToInventoryEntity(GoodsReceiptLineRequest line)
     {

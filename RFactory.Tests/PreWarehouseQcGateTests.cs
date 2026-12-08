@@ -766,6 +766,183 @@ public class PreWarehouseQcGateTests
         Assert.Equal(10m, line.ReceivedQty);
     }
 
+    [Fact]
+    public async Task CreateReceipt_WithNegativeLineQuantity_Blocked_ThoughTheTotalFitsTheAllowance()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+        scope.Context.InspectionExecutions.Add(Execution(1, 3, 100m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var service = NewGoodsReceiptService(scope);
+        var result = await service.CreateAsync(new CreateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00002",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            ReceiptType = ProductionReceiptType,
+            ReferenceType = QcWarehouseGateService.ProductionOrderReferenceType,
+            ReferenceId = 1,
+            GoodsReceiptDetails = new List<GoodsReceiptLineRequest>
+            {
+                // 500 thực sự vào kho, -400 bù lại để tổng chỉ còn 100 — vừa đúng số lượng được phép.
+                new() { ProductId = 1, UnitId = 1, LocationId = 1, Quantity = 500m },
+                new() { ProductId = 1, UnitId = 1, LocationId = 2, Quantity = -400m },
+            },
+        });
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("không được âm", result.Error);
+        Assert.Empty(scope.Context.GoodsReceipts);
+    }
+
+    [Fact]
+    public async Task UpdateReceipt_WithoutReference_KeepsStoredProductionOrderLink()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+        scope.Context.InspectionExecutions.Add(Execution(1, 3, 100m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var service = NewGoodsReceiptService(scope);
+        var created = await service.CreateAsync(new CreateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00003",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            ReceiptType = ProductionReceiptType,
+            ReferenceType = QcWarehouseGateService.ProductionOrderReferenceType,
+            ReferenceId = 1,
+            GoodsReceiptDetails = new List<GoodsReceiptLineRequest>
+            {
+                new() { ProductId = 1, UnitId = 1, LocationId = 1, Quantity = 40m },
+            },
+        });
+        Assert.True(created.Succeeded);
+
+        // Sửa riêng phần đầu phiếu: payload không gửi lại ReceiptType/ReferenceType/ReferenceId.
+        var updated = await service.UpdateAsync(created.Data!.Id, new UpdateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00003",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            Remark = "sửa riêng phần đầu phiếu",
+        });
+
+        Assert.True(updated.Succeeded);
+
+        var stored = await scope.Context.GoodsReceipts.FindAsync(created.Data!.Id);
+        Assert.Equal(ProductionReceiptType, stored!.ReceiptType);
+        Assert.Equal(QcWarehouseGateService.ProductionOrderReferenceType, stored.ReferenceType);
+        Assert.Equal(1L, stored.ReferenceId);
+
+        // Phiếu vẫn được cộng vào số lượng đã nhập của lệnh: còn 60 trong 100.
+        var gate = new QcWarehouseGateService(scope.Context);
+        Assert.True((await gate.ValidateProductionReceiptAsync(1, 60m)).Succeeded);
+        Assert.False((await gate.ValidateProductionReceiptAsync(1, 70m)).Succeeded);
+    }
+
+    [Fact]
+    public async Task UpdateReceipt_WithoutReceiptType_IsStillGatedAsProductionReceipt()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+        scope.Context.InspectionExecutions.Add(Execution(1, 3, 100m, true));
+        await scope.Context.SaveChangesAsync();
+
+        var service = NewGoodsReceiptService(scope);
+        var created = await service.CreateAsync(new CreateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00004",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            ReceiptType = ProductionReceiptType,
+            ReferenceType = QcWarehouseGateService.ProductionOrderReferenceType,
+            ReferenceId = 1,
+            GoodsReceiptDetails = new List<GoodsReceiptLineRequest>
+            {
+                new() { ProductId = 1, UnitId = 1, LocationId = 1, Quantity = 40m },
+            },
+        });
+        Assert.True(created.Succeeded);
+
+        // ReceiptType để trống (0) trong payload: phiếu đang lưu vẫn là phiếu thành phẩm, nên cổng
+        // phải chạy và chặn 200 so với 100 đã kiểm tra đạt.
+        var updated = await service.UpdateAsync(created.Data!.Id, new UpdateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00004",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            GoodsReceiptDetails = new List<GoodsReceiptLineRequest>
+            {
+                new() { ProductId = 1, UnitId = 1, LocationId = 1, Quantity = 200m },
+            },
+        });
+
+        Assert.False(updated.Succeeded);
+        Assert.Contains("vượt quá số lượng được phép nhập kho", updated.Error);
+
+        var stored = await scope.Context.GoodsReceipts.FindAsync(created.Data!.Id);
+        Assert.Equal(ProductionReceiptType, stored!.ReceiptType);
+        Assert.Equal(1L, stored.ReferenceId);
+    }
+
+    [Fact]
+    public async Task UpdateReceipt_LegacyInspectionReference_IsNotRelabelledAsProductionOrder()
+    {
+        using var scope = new TestScope();
+        await EnableQcGateAsync(scope);
+        await SeedProductionOrderAsync(scope, qcStatus: ProductionQcStatus.Approved);
+        scope.Context.InspectionExecutions.Add(Execution(7, 3, 100m, true));
+
+        // Phiếu do bản FE cũ lập: ReferenceType = 'InspectionExecution', ReferenceId = Phiếu kiểm tra.
+        scope.Context.GoodsReceipts.Add(new GoodsReceipt
+        {
+            Id = 1,
+            CreatedBy = "seed",
+            ReceiptNo = "PNK00006",
+            ReceiptType = ProductionReceiptType,
+            ReferenceType = QcWarehouseGateService.InspectionExecutionReferenceType,
+            ReferenceId = 7,
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+        });
+        scope.Context.GoodsReceiptDetails.Add(new GoodsReceiptDetail
+        {
+            Id = 1,
+            CreatedBy = "seed",
+            GoodsReceiptId = 1,
+            ProductId = 1,
+            UnitId = 1,
+            Quantity = 40m,
+            ReceivedQty = 40m,
+        });
+        await scope.Context.SaveChangesAsync();
+
+        var service = NewGoodsReceiptService(scope);
+
+        // Bản FE mới gửi nhãn 'ProductionOrder' nhưng vẫn giữ nguyên id Phiếu kiểm tra. Đổi nhãn mà
+        // không đổi id sẽ khiến cổng đi tìm Lệnh sản xuất #7 (không tồn tại) thay vì Lệnh #1.
+        var updated = await service.UpdateAsync(1, new UpdateGoodsReceiptRequest
+        {
+            ReceiptNo = "PNK00006",
+            WarehouseId = 1,
+            ReceiptDate = DateTime.UtcNow,
+            ReceiptType = ProductionReceiptType,
+            ReferenceType = QcWarehouseGateService.ProductionOrderReferenceType,
+            ReferenceId = 7,
+        });
+
+        Assert.True(updated.Succeeded);
+
+        var stored = await scope.Context.GoodsReceipts.FindAsync(1UL);
+        Assert.Equal(QcWarehouseGateService.InspectionExecutionReferenceType, stored!.ReferenceType);
+        Assert.Equal(7L, stored.ReferenceId);
+    }
+
     /// <summary>
     /// <see cref="GoodsReceiptService"/> trên kho InMemory; phần sinh bút toán kho được thay bằng
     /// stub vì test này chỉ quan tâm số lượng trên dòng phiếu.
