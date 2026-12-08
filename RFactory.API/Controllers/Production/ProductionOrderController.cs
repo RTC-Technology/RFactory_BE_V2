@@ -184,4 +184,16 @@ public class ProductionOrderController : ControllerBase
         var item = await _service.RecordProgressAsync(id, request, CurrentUser);
         return Ok(ApiResponseFactory.Success(item));
     }
+
+    /// <summary>
+    /// Cập nhật nhanh Trạng thái KTCL cho nhiều Lệnh sản xuất (Guide #8 - mục 3):
+    /// 0 = Chưa kiểm tra, 1 = Đồng ý nhập kho, 2 = Không đồng ý nhập kho.
+    /// </summary>
+    [HttpPut("bulk-qc-status")]
+    [RequirePermission(PermissionCodes.ProductionOrder.UpdateQcStatus)]
+    public async Task<ActionResult<ApiResponse<int>>> BulkUpdateQcStatus([FromBody] ProductionOrderBulkQcStatusRequest request, CancellationToken ct)
+    {
+        var updated = await _service.BulkUpdateQcStatusAsync(request, CurrentUser, ct);
+        return Ok(ApiResponseFactory.Success(updated, $"Đã cập nhật Trạng thái KTCL cho {updated} lệnh sản xuất."));
+    }
 }

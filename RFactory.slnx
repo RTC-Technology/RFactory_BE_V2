@@ -4,4 +4,5 @@
   <Project Path="RFactory.BackgroundService/RFactory.BackgroundService.csproj" />
   <Project Path="RFactory.Infrastructure/RFactory.Infrastructure.csproj" />
   <Project Path="RFactory.Shared/RFactory.Shared.csproj" />
+  <Project Path="RFactory.Tests/RFactory.Tests.csproj" />
 </Solution>

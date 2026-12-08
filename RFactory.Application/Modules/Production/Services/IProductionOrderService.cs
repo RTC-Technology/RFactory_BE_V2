@@ -38,4 +38,10 @@ public interface IProductionOrderService
     /// Tự động sinh các Lệnh sản xuất từ các dòng chi tiết của Yêu cầu sản xuất (chỉ sinh cho dòng chưa có lệnh)
     /// </summary>
     Task<List<ProductionOrderDto>> GenerateFromRequestAsync(ulong requestId, string currentUser, CancellationToken ct = default);
+
+    /// <summary>
+    /// Cập nhật nhanh Trạng thái KTCL cho nhiều Lệnh sản xuất (Guide #8 - mục 3).
+    /// Trả về số lệnh sản xuất đã cập nhật.
+    /// </summary>
+    Task<int> BulkUpdateQcStatusAsync(ProductionOrderBulkQcStatusRequest request, string currentUser, CancellationToken ct = default);
 }

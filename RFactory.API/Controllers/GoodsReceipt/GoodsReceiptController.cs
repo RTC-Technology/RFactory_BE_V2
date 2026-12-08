@@ -50,6 +50,24 @@ public class GoodsReceiptController : ControllerBase
         return Ok(ApiResponseFactory.Success(item));
     }
 
+    /// <summary>
+    /// Gợi ý lập Phiếu nhập kho thành phẩm trực tiếp từ Phiếu kiểm tra chất lượng
+    /// đã "Đồng ý nhập kho" (Guide #8). Trả về sản phẩm, ĐVT, số lượng đã kiểm tra
+    /// và số lượng còn được phép nhập kho.
+    /// </summary>
+    [HttpGet("from-qc/{executionId:long}")]
+    [RequirePermission(PermissionCodes.GoodsReceipt.View)]
+    public async Task<ActionResult<ApiResponse<GoodsReceiptQcPrefillDto>>> BuildFromQc(ulong executionId, CancellationToken ct)
+    {
+        var result = await _goodsReceiptServices.BuildFromQcAsync(executionId, ct);
+        if (!result.Succeeded || result.Data is null)
+        {
+            return NotFound(ApiResponseFactory.Fail(result.Error!, System.Net.HttpStatusCode.NotFound));
+        }
+
+        return Ok(ApiResponseFactory.Success(result.Data));
+    }
+
     [HttpPost]
     [RequirePermission(PermissionCodes.GoodsReceipt.Add)]
     public async Task<ActionResult<ApiResponse<GoodsReceiptDto>>> Create(CreateGoodsReceiptRequest request, CancellationToken ct)

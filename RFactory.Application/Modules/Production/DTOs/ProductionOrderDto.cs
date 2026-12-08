@@ -110,6 +110,19 @@ public class ProductionOrderDto
     /// Tab 2: Công đoạn sản xuất (Routing Operations)
     /// </summary>
     public List<ProductionOrderOperationDto> Operations { get; set; } = new();
+
+    /// <summary>
+    /// Trạng thái KTCL (Guide #8): 0 = Chưa kiểm tra, 1 = Đã kiểm tra - Đồng ý nhập kho,
+    /// 2 = Đã kiểm tra - Không đồng ý nhập kho.
+    /// </summary>
+    public int? QcStatus { get; set; }
+
+    public string QcStatusName => (QcStatus ?? 0) switch
+    {
+        1 => "Đồng ý nhập kho",
+        2 => "Không đồng ý nhập kho",
+        _ => "Chưa kiểm tra"
+    };
 }
 
 public class ProductionOrderMaterialDto
@@ -282,4 +295,17 @@ public class ProductionOrderFilterDto
     public DateTime? FromDate { get; set; }
     public DateTime? ToDate { get; set; }
     public string? SearchKeyword { get; set; }
+}
+
+/// <summary>
+/// Cập nhật nhanh Trạng thái KTCL cho nhiều Lệnh sản xuất (Guide #8 - mục 3).
+/// </summary>
+public class ProductionOrderBulkQcStatusRequest
+{
+    public List<ulong> OrderIds { get; set; } = new();
+
+    /// <summary>0 = Chưa kiểm tra, 1 = Đồng ý nhập kho, 2 = Không đồng ý nhập kho.</summary>
+    public int QcStatus { get; set; }
+
+    public string? Remark { get; set; }
 }

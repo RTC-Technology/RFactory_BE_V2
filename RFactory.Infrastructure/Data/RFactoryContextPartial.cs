@@ -27,6 +27,10 @@ public partial class RFactoryContext
 
     public virtual DbSet<DetailedProductionPlanSchedule> DetailedProductionPlanSchedules { get; set; }
 
+    public virtual DbSet<QualityInspectionRequest> QualityInspectionRequests { get; set; }
+
+    public virtual DbSet<SystemSetting> SystemSettings { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(entity =>
@@ -231,6 +235,68 @@ public partial class RFactoryContext
             entity.Property(e => e.PlannedQuantity).HasPrecision(18, 4);
             entity.Property(e => e.ProductionOrderNo).HasMaxLength(50);
             entity.Property(e => e.Remark).HasMaxLength(255);
+            entity.Property(e => e.CreatedBy).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+        });
+
+        // ── QualityInspectionRequest ─────────────────────────────────────────
+        modelBuilder.Entity<QualityInspectionRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+            entity.ToTable("quality_inspection_request", tb => tb.HasComment("Yêu cầu kiểm tra chất lượng"));
+            entity.HasIndex(e => e.RequestNo, "UX_qc_req_no").IsUnique();
+            entity.HasIndex(e => e.RequestDate, "IX_qc_req_date");
+            entity.HasIndex(e => e.Status, "IX_qc_req_status");
+            entity.HasIndex(e => e.InspectionPurpose, "IX_qc_req_purpose");
+            entity.HasIndex(e => e.InspectionObject, "IX_qc_req_object");
+            entity.HasIndex(e => e.ProductionOrderId, "IX_qc_req_prod_order_id");
+            entity.HasIndex(e => e.ProductId, "IX_qc_req_product_id");
+            entity.HasIndex(e => e.RequestingDepartmentId, "IX_qc_req_dept_id");
+            entity.HasIndex(e => e.IsDeleted, "IX_qc_req_is_deleted");
+
+            entity.Property(e => e.RequestNo).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.RequestDate).HasColumnType("date");
+            entity.Property(e => e.ProductionOrderNo).HasMaxLength(50);
+            entity.Property(e => e.OperationName).HasMaxLength(255);
+            entity.Property(e => e.StatisticTicketNo).HasMaxLength(50);
+            entity.Property(e => e.OutsourcingOrderNo).HasMaxLength(50);
+            entity.Property(e => e.OutsourcingSupplierName).HasMaxLength(255);
+            entity.Property(e => e.ProductCode).HasMaxLength(50);
+            entity.Property(e => e.ProductName).HasMaxLength(255);
+            entity.Property(e => e.ProductionDeadline).HasColumnType("date");
+            entity.Property(e => e.LotNo).HasMaxLength(100);
+            entity.Property(e => e.ExpiryDate).HasColumnType("date");
+            entity.Property(e => e.RequesterName).HasMaxLength(100);
+            entity.Property(e => e.RequestingDepartmentName).HasMaxLength(200);
+            entity.Property(e => e.AssigneeName).HasMaxLength(100);
+            entity.Property(e => e.InspectionDueDate).HasColumnType("date");
+            entity.Property(e => e.RequestedQuantity).HasPrecision(18, 4);
+            entity.Property(e => e.UnitName).HasMaxLength(50);
+            entity.Property(e => e.BaseUnitName).HasMaxLength(50);
+            entity.Property(e => e.ConversionRate).HasPrecision(18, 6);
+            entity.Property(e => e.ConversionFormula).HasMaxLength(10);
+            entity.Property(e => e.ConvertedQuantity).HasPrecision(18, 4);
+            entity.Property(e => e.Description).HasColumnType("text");
+            entity.Property(e => e.ReferencesJson).HasColumnType("text");
+            entity.Property(e => e.CreatedBy).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<InspectionExecution>(entity =>
+        {
+            entity.HasIndex(e => e.InspectionRequestId, "IX_insp_exec_request_id");
+            entity.Property(e => e.InspectedQuantity).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<SystemSetting>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+            entity.ToTable("system_setting");
+            entity.HasIndex(e => e.SettingKey, "UX_system_setting_key").IsUnique();
+            entity.HasIndex(e => e.IsDeleted, "IX_system_setting_is_deleted");
+            entity.Property(e => e.SettingKey).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.SettingValue).HasColumnType("text");
+            entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.CreatedBy).IsRequired().HasMaxLength(50);
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
         });

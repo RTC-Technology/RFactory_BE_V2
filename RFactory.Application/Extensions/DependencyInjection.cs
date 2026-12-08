@@ -85,6 +85,7 @@ public static class DependencyInjection
         // Add other module services here as the project grows
 
         //GoodsReceipt
+        services.AddScoped<IQcWarehouseGateService, QcWarehouseGateService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
         services.AddScoped<IGoodsReceiptDetailService, GoodsReceiptDetailService>();
 
@@ -150,6 +151,8 @@ public static class DependencyInjection
         services.AddScoped<IProductionTeamEmployeeService, ProductionTeamEmployeeService>();
 
         //Quality
+        services.AddScoped<ISystemSettingService, SystemSettingService>();
+        services.AddScoped<IQualityInspectionRequestService, QualityInspectionRequestService>();
         services.AddScoped<IQualitySpecificationService, QualitySpecificationService>();
         services.AddScoped<IQualitySpecificationItemService, QualitySpecificationItemService>();
         services.AddScoped<IQualitySpecificationProductService, QualitySpecificationProductService>();
