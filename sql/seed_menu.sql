@@ -75,6 +75,42 @@ ON DUPLICATE KEY UPDATE
     ParentId = VALUES(ParentId),
     FunctionId = VALUES(FunctionId),
     IsDeleted = 0;
+
+-- ============================================================
+-- Nhóm menu Kiểm tra chất lượng (ParentId = 10)
+-- ============================================================
+-- Sáu trang KTCL có thể đã được seed dưới một nhóm khác (ví dụ Id 911 "Quản lý chất
+-- lượng (QC)" do nhánh khác dựng, hoặc do người dùng thêm tay). Thêm một nhóm nữa là
+-- thanh điều hướng hiện hai lần cùng một màn hình, nên nhóm này chỉ được thêm khi chưa
+-- có menu nào trỏ vào các URL KTCL.
+SET @qc_pages_seeded := (
+    SELECT COUNT(*) FROM `menu`
+    WHERE `IsDeleted` = 0
+      AND `Url` IN ('/inspection-request', '/inspection-execution', '/inspection-plan',
+                    '/quality-spec',        '/sampling-plan',        '/defect')
+);
+
+INSERT INTO `menu` (`Id`, `CreatedDate`, `CreatedBy`, `IsDeleted`, `Name`, `Url`, `Icon`, `Order`, `ParentId`, `FunctionId`)
+SELECT * FROM (
+              SELECT 10 AS `Id`, '2026-01-01 00:00:00' AS `CreatedDate`, 'SYSTEM' AS `CreatedBy`, 0 AS `IsDeleted`,
+                     'Kiểm tra chất lượng' AS `Name`, CAST(NULL AS CHAR(255)) AS `Url`, 'check' AS `Icon`, 10 AS `Order`,
+                     CAST(NULL AS SIGNED) AS `ParentId`, CAST(NULL AS SIGNED) AS `FunctionId`
+    UNION ALL SELECT 1001, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Yêu cầu kiểm tra',    '/inspection-request',   'analytics',  1, 10, NULL
+    UNION ALL SELECT 1002, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Phiếu kiểm tra',      '/inspection-execution', 'data',       2, 10, NULL
+    UNION ALL SELECT 1003, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Kế hoạch kiểm tra',   '/inspection-plan',      'calendar',   3, 10, NULL
+    UNION ALL SELECT 1004, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Quy cách chất lượng', '/quality-spec',         'workspace',  4, 10, NULL
+    UNION ALL SELECT 1005, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Phương án lấy mẫu',   '/sampling-plan',        'management', 5, 10, NULL
+    UNION ALL SELECT 1006, '2026-01-01 00:00:00', 'SYSTEM', 0, 'Danh mục lỗi',        '/defect',               'about',      6, 10, NULL
+) AS `qc_menu`
+WHERE @qc_pages_seeded = 0
+ON DUPLICATE KEY UPDATE
+    `Name` = VALUES(`Name`),
+    `Url` = VALUES(`Url`),
+    `Icon` = VALUES(`Icon`),
+    `Order` = VALUES(`Order`),
+    `ParentId` = VALUES(`ParentId`),
+    `FunctionId` = VALUES(`FunctionId`),
+    `IsDeleted` = 0;
 -- ============================================================
 -- Verify
 -- ============================================================

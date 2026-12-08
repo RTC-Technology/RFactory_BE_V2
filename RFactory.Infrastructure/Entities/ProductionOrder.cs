@@ -140,6 +140,12 @@ public partial class ProductionOrder
     public ulong? ProductionRequestItemId { get; set; }
 
     /// <summary>
+    /// Trạng thái kiểm tra chất lượng trước nhập kho:
+    /// NULL/0 = Chưa kiểm tra, 1 = Đã kiểm tra - Đồng ý nhập kho, 2 = Đã kiểm tra - Không đồng ý nhập kho
+    /// </summary>
+    public int? QcStatus { get; set; }
+
+    /// <summary>
     /// Danh sách chi tiết nguyên vật liệu (BOM Materials)
     /// </summary>
     public virtual System.Collections.Generic.ICollection<ProductionOrderMaterial> Materials { get; set; } = new System.Collections.Generic.List<ProductionOrderMaterial>();

@@ -842,6 +842,7 @@ public static class PermissionCodes
         public const string Edit = "production-order.edit";
         public const string Delete = "production-order.delete";
         public const string Approve = "production-order.approve";
+        public const string UpdateQcStatus = "production-order.update-qc-status";
     }
 
     public static class DetailedProductionPlan
@@ -995,4 +996,11 @@ public static class PermissionCodes
 
     #endregion
 
+    public static class InspectionRequest
+    {
+        public const string View = "inspection-request.view";
+        public const string Add = "inspection-request.add";
+        public const string Edit = "inspection-request.edit";
+        public const string Delete = "inspection-request.delete";
+    }
 }

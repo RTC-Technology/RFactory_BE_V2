@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -116,6 +116,16 @@ namespace RFactory.Application.Modules.Quality.DTOs
         /// </summary>
         public ulong? ProductionOrderId { get; set; }
 
+        public ulong? InspectionRequestId { get; set; }
+
+        public string? InspectionRequestNo { get; set; }
+
+        public ulong? ProductionOrderOperationId { get; set; }
+
+        public int? SuggestedRequestStatus { get; set; }
+
+        public string? SuggestedRequestStatusReason { get; set; }
+
         public int InspectionType { get; set; }
 
         /// <summary>
@@ -124,6 +134,16 @@ namespace RFactory.Application.Modules.Quality.DTOs
         public int Status { get; set; }
 
         public decimal? SampleSize { get; set; }
+
+        /// <summary>
+        /// Số lượng đã kiểm tra chất lượng (dùng để giới hạn số lượng nhập kho thành phẩm).
+        /// </summary>
+        public decimal? InspectedQuantity { get; set; }
+
+        /// <summary>
+        /// Đồng ý nhập kho: <c>true</c> = Có, <c>false</c> = Không, <c>null</c> = mặc định theo kết quả kiểm tra.
+        /// </summary>
+        public bool? ApprovedForWarehouse { get; set; }
 
         public DateTime? StartedAt { get; set; }
 
@@ -251,6 +271,10 @@ namespace RFactory.Application.Modules.Quality.DTOs
         /// </summary>
         public ulong? ProductionOrderId { get; set; }
 
+        public ulong? InspectionRequestId { get; set; }
+
+        public ulong? ProductionOrderOperationId { get; set; }
+
         public int InspectionType { get; set; }
 
         /// <summary>
@@ -259,6 +283,16 @@ namespace RFactory.Application.Modules.Quality.DTOs
         public int Status { get; set; }
 
         public decimal? SampleSize { get; set; }
+
+        /// <summary>
+        /// Số lượng đã kiểm tra chất lượng - hạn mức số lượng được phép nhập kho thành phẩm.
+        /// </summary>
+        public decimal? InspectedQuantity { get; set; }
+
+        /// <summary>
+        /// Đồng ý nhập kho (null = mặc định theo kết quả kiểm tra).
+        /// </summary>
+        public bool? ApprovedForWarehouse { get; set; }
 
         public DateTime? StartedAt { get; set; }
 

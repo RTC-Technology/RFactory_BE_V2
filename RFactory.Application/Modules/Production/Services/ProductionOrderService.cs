@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using RFactory.Shared.Exceptions;
+using RFactory.Application.Modules.Administration.Services;
 using RFactory.Application.Modules.Production.DTOs;
 using RFactory.Infrastructure.Data;
 using RFactory.Infrastructure.Entities;
@@ -1191,5 +1192,65 @@ public class ProductionOrderService : IProductionOrderService
         }
 
         return result;
+    }
+
+    public async Task<int> BulkUpdateQcStatusAsync(
+        ProductionOrderBulkQcStatusRequest request,
+        string currentUser,
+        CancellationToken ct = default)
+    {
+        if (request.OrderIds.Count == 0)
+        {
+            throw new BusinessException("Vui lòng chọn ít nhất một Lệnh sản xuất để cập nhật Trạng thái KTCL.");
+        }
+
+        if (request.QcStatus is < 0 or > 2)
+        {
+            throw new BusinessException("Trạng thái KTCL không hợp lệ (0 = Chưa kiểm tra, 1 = Đồng ý nhập kho, 2 = Không đồng ý nhập kho).");
+        }
+
+        // Bật "KTCL trước nhập kho" thì Trạng thái KTCL chỉ còn là kết quả suy ra từ Phiếu kiểm tra:
+        // cổng đọc thẳng phiếu kiểm tra còn ProductionQcStatusSync ghi đè cột này sau mỗi lần kiểm tra.
+        // Sửa tay lúc đó hoặc bị cổng bỏ qua, hoặc bị lần kiểm tra kế tiếp ghi đè ngược — cả hai đều
+        // làm người dùng tin nhầm là đã mở được cổng, nên chặn hẳn và chỉ đúng đường đi hợp lệ.
+        var qcSettings = await SystemSettingService.ReadQcWarehouseSettingsAsync(_context, ct);
+        if (qcSettings.RequireBeforeWarehouseReceipt)
+        {
+            throw new BusinessException(
+                "Thiết lập \"Kiểm tra chất lượng trước khi nhập kho\" đang bật: Trạng thái KTCL được tính " +
+                "tự động từ Phiếu kiểm tra chất lượng. Vui lòng cập nhật kết quả kiểm tra thay vì sửa tay.");
+        }
+
+        var ids = request.OrderIds.Distinct().ToList();
+        var orders = await _context.ProductionOrders
+            .Where(o => ids.Contains(o.Id) && !o.IsDeleted)
+            .ToListAsync(ct);
+
+        if (orders.Count == 0)
+        {
+            throw new NotFoundException("Không tìm thấy Lệnh sản xuất nào để cập nhật Trạng thái KTCL.");
+        }
+
+        var now = DateTime.UtcNow;
+        var remark = string.IsNullOrWhiteSpace(request.Remark)
+            ? null
+            : request.Remark!.Trim();
+
+        foreach (var order in orders)
+        {
+            order.QcStatus = request.QcStatus;
+            order.UpdatedBy = currentUser;
+            order.UpdatedDate = now;
+
+            if (remark is not null)
+            {
+                order.Remark = order.Remark is null || order.Remark.Length == 0
+                    ? remark
+                    : $"{order.Remark}; {remark}";
+            }
+        }
+
+        await _context.SaveChangesAsync(ct);
+        return orders.Count;
     }
 }
