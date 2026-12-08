@@ -22,6 +22,7 @@ public class GoodsIssueService : IGoodsIssueService
     private readonly IRepository<Entities.GoodsIssueDetail> _goodsIssueDetail;
     private readonly IRepository<Entities.InventoryTransaction> _transaction;
     private readonly IInventoryTransactionService _transactionService;
+    private readonly IInventoryReservationService _reservationService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
@@ -30,6 +31,7 @@ public class GoodsIssueService : IGoodsIssueService
         IRepository<Entities.GoodsIssueDetail> goodsIssueDetail,
         IRepository<Entities.InventoryTransaction> transaction,
         IInventoryTransactionService transactionService,
+        IInventoryReservationService reservationService,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
@@ -37,11 +39,12 @@ public class GoodsIssueService : IGoodsIssueService
         _goodsIssueDetail = goodsIssueDetail;
         _transaction = transaction;
         _transactionService = transactionService;
+        _reservationService = reservationService;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
 
-    public async Task<Result<GoodsIssueDto>> CreateAsync(CreateGoodsIssueRequest request, CancellationToken ct = default)
+    public async Task<Result<GoodsIssueDto>> CreateAsync(GoodsIssueRequest request, CancellationToken ct = default)
     {
         try
         {
@@ -58,7 +61,7 @@ public class GoodsIssueService : IGoodsIssueService
             {
                 // Two saves rather than one: the lines need the id the database generates for
                 // the receipt, which is only known once the receipt is in.
-                
+
 
                 await _goodsIssue.Add(entity, token);
                 await _goodsIssueDetail.AddRange(
@@ -135,7 +138,7 @@ public class GoodsIssueService : IGoodsIssueService
         return entity is null ? null : _mapper.Map<GoodsIssueDto>(entity);
     }
 
-    public async Task<Result<GoodsIssueDto>> UpdateAsync(ulong id, UpdateGoodsIssueRequest request, CancellationToken ct = default)
+    public async Task<Result<GoodsIssueDto>> UpdateAsync(ulong id, GoodsIssueRequest request, CancellationToken ct = default)
     {
         var entity = await _goodsIssue.GetById(id, ct);
         if (entity is null)
@@ -150,8 +153,8 @@ public class GoodsIssueService : IGoodsIssueService
             return Result<GoodsIssueDto>.Failure($"Goods Issue '{request.IssueNo}' already exists.");
         }
 
-        var receiptId = (long)id;
-        var stored = await _goodsIssueDetail.Where(l => l.GoodsIssueId == receiptId, ct);
+        var goodsIssueId = (long)id;
+        var stored = await _goodsIssueDetail.Where(l => l.GoodsIssueId == goodsIssueId, ct);
 
         var lines = request.GoodsIssueDetails;
         var keptIds = (lines ?? new List<GoodsIssueDetailRequest>())
@@ -164,8 +167,7 @@ public class GoodsIssueService : IGoodsIssueService
         var foreign = keptIds.Where(lineId => stored.All(s => s.Id != lineId)).ToList();
         if (foreign.Count > 0)
         {
-            return Result<GoodsIssueDto>.Failure(
-                $"Line(s) {string.Join(", ", foreign)} do not belong to Goods Receipt {id}.");
+            return Result<GoodsIssueDto>.Failure($"Line(s) {string.Join(", ", foreign)} do not belong to Goods Receipt {id}.");
         }
 
         var oldIssue = new Entities.GoodsIssue
@@ -180,10 +182,9 @@ public class GoodsIssueService : IGoodsIssueService
         return await _unitOfWork.ExecuteAsync(async token =>
         {
             await _goodsIssue.Update(entity, token);
-
             // A null list means the caller is editing the header only; an empty one means
             // the receipt really has no lines left.
-            if (lines is not null)
+            if (lines is not null && lines.Count > 0)
             {
                 var newLines = lines.ToList();
                 var oldLines = stored.Select(x => new CreateInventoryTransactionRequest
@@ -206,7 +207,7 @@ public class GoodsIssueService : IGoodsIssueService
                     UnitId = (long)(x.UnitId ?? 0)
                 }).ToList();
 
-                var transactionChanges = _transactionService.BuildTransactionChanges(oldLines,newTransactionLines,(line, action) => ToTransactionEntity(line,action,entity));
+                var transactionChanges = _transactionService.BuildTransactionChanges(oldLines, newTransactionLines, (line, action) => ToTransactionEntity(line, action, entity));
 
                 await _goodsIssueDetail.DeleteRange(stored.Where(s => !keptIds.Contains(s.Id)).ToList(), token);
 
@@ -221,7 +222,19 @@ public class GoodsIssueService : IGoodsIssueService
 
                 if (transactionChanges.Count > 0)
                 {
-                    await _transaction.AddRange(transactionChanges,token);
+                    await _transaction.AddRange(transactionChanges, token);
+                }
+            }
+
+            //Update nhả giữ
+            if(request.Status == (int)GOODS_ISSUE_STATUS_ENUM.APPROVED)
+            {
+                foreach (var detail in stored)
+                {
+                    var inventoryReservationId = (ulong)(detail.InventoryReservationId ?? 0);
+                    var quantity = (decimal)(detail.Quantity ?? 0);
+                    if (inventoryReservationId <= 0 || quantity <= 0) continue;
+                    await _reservationService.ReleaseReservationAsync(inventoryReservationId, quantity);
                 }
             }
 
@@ -236,7 +249,7 @@ public class GoodsIssueService : IGoodsIssueService
         return entity;
     }
 
-    private Entities.InventoryTransaction ToTransactionEntity(CreateInventoryTransactionRequest line,InventoryTransactionActionType action,Entities.GoodsIssue entity)
+    private Entities.InventoryTransaction ToTransactionEntity(CreateInventoryTransactionRequest line, InventoryTransactionActionType action, Entities.GoodsIssue entity)
     {
         return new Entities.InventoryTransaction
         {

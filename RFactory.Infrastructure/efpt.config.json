@@ -347,6 +347,46 @@
          "ObjectType": 0
       },
       {
+         "Name": "production_plan",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_calculation",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_demand",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_detail",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_fg_balance",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_balance",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_reservation",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_reservation_detail",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_plan_material_source",
+         "ObjectType": 0
+      },
+      {
          "Name": "production_request",
          "ObjectType": 0
       },
@@ -376,6 +416,14 @@
       },
       {
          "Name": "purchase_order_detail",
+         "ObjectType": 0
+      },
+      {
+         "Name": "purchase_request",
+         "ObjectType": 0
+      },
+      {
+         "Name": "purchase_request_detail",
          "ObjectType": 0
       },
       {
@@ -520,6 +568,26 @@
       },
       {
          "Name": "warehouse_zone",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_assignment",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_exception",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_exception_shift",
+         "ObjectType": 0
+      },
+      {
+         "Name": "work_calendar_shift",
          "ObjectType": 0
       },
       {

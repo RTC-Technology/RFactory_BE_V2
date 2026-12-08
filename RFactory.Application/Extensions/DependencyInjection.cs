@@ -115,6 +115,9 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseOrderDetailService, PurchaseOrderDetailService>();
         services.AddScoped<IPurchaseOrderDeliveryScheduleService, PurchaseOrderDeliveryScheduleService>();
 
+        services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<IPurchaseRequestDetailService, PurchaseRequestDetailService>();
+
         //QrCode
         services.AddScoped<IQrCodeService, QrCodeService>();
 
@@ -213,6 +216,32 @@ public static class DependencyInjection
         services.AddScoped<IProductionRequestService, ProductionRequestService>();
         services.AddScoped<IProductionRequestItemService, ProductionRequestItemService>();
 
+        services.AddScoped<IProductionPlanService, ProductionPlanService>();
+        services.AddScoped<IProductionPlanDetailService, ProductionPlanDetailService>();
+        services.AddScoped<IProductionPlanDemandService, ProductionPlanDemandService>();
+
+        services.AddScoped<IProductionPlanCalculationService, ProductionPlanCalculationService>();
+        services.AddScoped<IProductionPlanFgBalanceService, ProductionPlanFgBalanceService>();
+
+
+        services.AddScoped<IProductionPlanMaterialService, ProductionPlanMaterialService>();
+        services.AddScoped<IProductionPlanMaterialBalanceService, ProductionPlanMaterialBalanceService>();
+        services.AddScoped<IProductionPlanMaterialSourceService, ProductionPlanMaterialSourceService>();
+
+        services.AddScoped<IProductionPlanBomService, ProductionPlanBomService>();
+
+        services.AddScoped<IProductionPlanMaterialReservationService, ProductionPlanMaterialReservationService>();
+        services.AddScoped<IProductionPlanMaterialReservationDetailService, ProductionPlanMaterialReservationDetailService>();
+
+        services.AddScoped<IInventoryReservationService, InventoryReservationService>();
+
+
+        //work calendar
+        services.AddScoped<IWorkCalendarService, WorkCalendarService>();
+        services.AddScoped<IWorkCalendarShiftService, WorkCalendarShiftService>();  
+        services.AddScoped<IWorkCalendarExceptionService, WorkCalendarExceptionService>();  
+        services.AddScoped<IWorkCalendarExceptionShiftService, WorkCalendarExceptionShiftService>();  
+        services.AddScoped<IWorkCalendarAssignmentService, WorkCalendarAssignmentService>();  
 
         return services;
     }

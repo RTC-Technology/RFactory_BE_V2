@@ -89,4 +89,6 @@ public partial class PurchaseOrderDetail
     /// Ghi chú
     /// </summary>
     public string Remark { get; set; }
+
+    public long? PurchaseRequestDetailId { get; set; }
 }

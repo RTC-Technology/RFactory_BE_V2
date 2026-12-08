@@ -46,7 +46,7 @@ namespace RFactory.API.Controllers.GoodsIssue
 
         [HttpPost]
         [RequirePermission(PermissionCodes.GoodsIssue.Add)]
-        public async Task<ActionResult<ApiResponse<GoodsIssueDto>>> Create(CreateGoodsIssueRequest request, CancellationToken ct)
+        public async Task<ActionResult<ApiResponse<GoodsIssueDto>>> Create(GoodsIssueRequest request, CancellationToken ct)
         {
             var result = await _goodsIssueServices.CreateAsync(request, ct);
             if (!result.Succeeded)
@@ -59,7 +59,7 @@ namespace RFactory.API.Controllers.GoodsIssue
 
         [HttpPut("{id:long}")]
         [RequirePermission(PermissionCodes.GoodsIssue.Edit)]
-        public async Task<ActionResult<ApiResponse<GoodsIssueDto>>> Update(ulong id, UpdateGoodsIssueRequest request, CancellationToken ct)
+        public async Task<ActionResult<ApiResponse<GoodsIssueDto>>> Update(ulong id, GoodsIssueRequest request, CancellationToken ct)
         {
             var result = await _goodsIssueServices.UpdateAsync(id, request, ct);
             if (!result.Succeeded)

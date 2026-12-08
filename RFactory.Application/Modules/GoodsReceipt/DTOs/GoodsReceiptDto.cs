@@ -29,9 +29,13 @@ public class GoodsReceiptDto
     public DateTime? PostedDate { get; set; }
 
     public int ReceiptType { get; set; }
+    /// <summary>
+    /// 1=Draft, 2=Submitted, 3=Approved, 4=Rejected, 5=Processing, 6=Completed, 7=Cancelled
+    /// </summary>
+    public int? Status { get; set; }
 }
 
-public class CreateGoodsReceiptRequest
+public class GoodsReceiptRequest
 {
     public string ReceiptNo { get; set; } = string.Empty;
     public ulong WarehouseId { get; set; }
@@ -45,35 +49,32 @@ public class CreateGoodsReceiptRequest
     public ulong? PostedBy { get; set; }
     public DateTime? PostedDate { get; set; }
     public int ReceiptType { get; set; }
-
-    /// <summary>
-    /// The lines to create with the receipt, in the same transaction.
-    /// </summary>
+    public int? Status { get; set; }
     public List<GoodsReceiptLineRequest>? GoodsReceiptDetails { get; set; }
 }
 
-public class UpdateGoodsReceiptRequest
-{
-    public string ReceiptNo { get; set; } = string.Empty;
-    public ulong WarehouseId { get; set; }
-    public ulong? SupplierId { get; set; }
-    public string? ReferenceType { get; set; }
-    public ulong? ReferenceId { get; set; }
-    public DateTime ReceiptDate { get; set; }
-    public string? Remark { get; set; }
-    public ulong? ApprovedBy { get; set; }
-    public DateTime? ApprovedDate { get; set; }
-    public ulong? PostedBy { get; set; }
-    public DateTime? PostedDate { get; set; }
-    public int ReceiptType { get; set; }
+//public class UpdateGoodsReceiptRequest
+//{
+//    public string ReceiptNo { get; set; } = string.Empty;
+//    public ulong WarehouseId { get; set; }
+//    public ulong? SupplierId { get; set; }
+//    public string? ReferenceType { get; set; }
+//    public ulong? ReferenceId { get; set; }
+//    public DateTime ReceiptDate { get; set; }
+//    public string? Remark { get; set; }
+//    public ulong? ApprovedBy { get; set; }
+//    public DateTime? ApprovedDate { get; set; }
+//    public ulong? PostedBy { get; set; }
+//    public DateTime? PostedDate { get; set; }
+//    public int ReceiptType { get; set; }
 
-    /// <summary>
-    /// The complete line set, replacing what the receipt holds today: lines missing from
-    /// the list are deleted. Leave it <c>null</c> — not empty — to edit only the header;
-    /// an empty list is read as "this receipt now has no lines".
-    /// </summary>
-    public List<GoodsReceiptLineRequest>? GoodsReceiptDetails { get; set; }
-}
+//    /// <summary>
+//    /// The complete line set, replacing what the receipt holds today: lines missing from
+//    /// the list are deleted. Leave it <c>null</c> — not empty — to edit only the header;
+//    /// an empty list is read as "this receipt now has no lines".
+//    /// </summary>
+//    public List<GoodsReceiptLineRequest>? GoodsReceiptDetails { get; set; }
+//}
 
 /// <summary>
 /// A receipt line as it arrives with its receipt. <c>Id</c> is 0 for a line the operator
@@ -84,7 +85,7 @@ public class GoodsReceiptLineRequest
 {
     public ulong Id { get; set; }
     public ulong ProductId { get; set; }
-    public ulong UnitId { get; set; }
+    public ulong? UnitId { get; set; }
     public ulong? LocationId { get; set; }
     public string? LotNo { get; set; }
     public string? SerialNo { get; set; }
@@ -96,4 +97,5 @@ public class GoodsReceiptLineRequest
 
     public int? DefaultUnitId { get; set; }
     public decimal? DefaultQuantity { get; set; }
+    public long? PurchaseOrderDetailId { get; set; }
 }

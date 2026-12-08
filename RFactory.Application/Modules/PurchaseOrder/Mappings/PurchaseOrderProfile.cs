@@ -17,11 +17,13 @@ namespace RFactory.Application.Modules.PurchaseOrder.Mappings
         public PurchaseOrderProfile()
         {
             CreateMap<Entities.PurchaseOrder, PurchaseOrderDto>();
-            CreateMap<PurchaseOrderRequest, Entities.PurchaseOrder>();
-
             CreateMap<Entities.PurchaseOrderDetail, PurchaseOrderDetailDto>();
             CreateMap<Entities.PurchaseOrderDeliverySchedule, PurchaseOrderDeliveryScheduleDto>();
+
+            CreateMap<Entities.PurchaseRequest, PurchaseRequestDto>();
+            CreateMap<Entities.PurchaseRequestDetail, PurchaseRequestDetailDto>();
             
+            CreateMap<PurchaseOrderRequest, Entities.PurchaseOrder>();
             CreateMap<PurchaseOrderDetailRequest, Entities.PurchaseOrderDetail>()
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.PurchaseOrderId, opt => opt.Ignore());
@@ -29,6 +31,11 @@ namespace RFactory.Application.Modules.PurchaseOrder.Mappings
             CreateMap<PurchaseOrderDeliveryScheduleRequest, Entities.PurchaseOrderDeliverySchedule>()
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.PurchaseOrderDetailId, opt => opt.Ignore());
+
+            CreateMap<PurchaseRequestRequest, Entities.PurchaseRequest>();
+            CreateMap<PurchaseRequestDetailRequest, Entities.PurchaseRequestDetail>()
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.PurchaseRequestId, opt => opt.Ignore());
         }
     }
 }

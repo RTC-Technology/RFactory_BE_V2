@@ -32,3 +32,15 @@ public interface IInventoryTransactionService
     Func<CreateInventoryTransactionRequest, InventoryTransactionActionType, InventoryTransaction> createTransaction,
     CancellationToken ct = default);
 }
+
+public interface IInventoryReservationService
+{
+    Task<List<InventoryReservationDto>> GetAllAsync(CancellationToken ct = default);
+    Task<InventoryReservationDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+    Task<Result<InventoryReservationDto>> CreateAsync(InventoryReservationRequest request, CancellationToken ct = default);
+    Task<Result<InventoryReservationDto>> UpdateAsync(ulong id, InventoryReservationRequest request, CancellationToken ct = default);
+    Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+
+    Task<Result<decimal>> ReleaseReservationAsync(ulong inventoryReservationId, decimal quantity, CancellationToken ct = default);
+    Task<decimal> ReleaseAtomicAsync(ulong inventoryReservationId, decimal quantity, CancellationToken ct = default);
+}

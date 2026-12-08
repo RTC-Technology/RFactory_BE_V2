@@ -27,6 +27,9 @@ public partial class GoodsIssue
 
     public string IssueNo { get; set; }
 
+    /// <summary>
+    /// 1=Purchase Return, 2=Production Material Issue, 3=Transfer Out, 4=Sales Issue, 5=Adjustment, 99=Other
+    /// </summary>
     public int? IssueType { get; set; }
 
     public long? WarehouseId { get; set; }
@@ -38,7 +41,7 @@ public partial class GoodsIssue
     public DateTime? IssueDate { get; set; }
 
     /// <summary>
-    /// 1: Purchase; 2: Production; 3: Return; 4: Transfer In; 5: Adjustment
+    /// 1=Draft, 2=Submitted, 3=Approved, 4=Rejected, 5=Processing, 6=Completed, 7=Cancelled
     /// </summary>
     public int? Status { get; set; }
 
@@ -55,4 +58,54 @@ public partial class GoodsIssue
     public long? CustomerId { get; set; }
 
     public bool? IsExportByCustomer { get; set; }
+
+    /// <summary>
+    /// Issue request date
+    /// </summary>
+    public DateTime? RequestDate { get; set; }
+
+    /// <summary>
+    /// Required material delivery date
+    /// </summary>
+    public DateTime? RequiredDate { get; set; }
+
+    /// <summary>
+    /// User who creates the issue request
+    /// </summary>
+    public long? RequestBy { get; set; }
+
+    /// <summary>
+    /// Factory requesting materials
+    /// </summary>
+    public long? FactoryId { get; set; }
+
+    /// <summary>
+    /// Production plan calculation group
+    /// </summary>
+    public ulong? CalculationGroupId { get; set; }
+
+    /// <summary>
+    /// Related production plan
+    /// </summary>
+    public long? ProductionPlanId { get; set; }
+
+    /// <summary>
+    /// Related production order
+    /// </summary>
+    public long? ProductionOrderId { get; set; }
+
+    /// <summary>
+    /// User who rejects the request
+    /// </summary>
+    public long? RejectedBy { get; set; }
+
+    /// <summary>
+    /// Request rejection date
+    /// </summary>
+    public DateTime? RejectedDate { get; set; }
+
+    /// <summary>
+    /// Reason for rejection
+    /// </summary>
+    public string RejectedReason { get; set; }
 }

@@ -19,6 +19,9 @@ internal class InventoryProfile:Profile
         CreateMap<Entities.InventoryTransaction, InventoryTransactionDto>();
         CreateMap<CreateInventoryTransactionRequest, Entities.InventoryTransaction>();
         CreateMap<UpdateInventoryTransactionRequest, Entities.InventoryTransaction>();
+
+        CreateMap<Entities.InventoryReservation, InventoryReservationDto>();
+        CreateMap<InventoryReservationRequest, Entities.InventoryReservation>();
     }
 }
 

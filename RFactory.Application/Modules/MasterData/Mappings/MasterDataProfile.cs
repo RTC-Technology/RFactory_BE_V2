@@ -154,5 +154,33 @@ public class MasterDataProfile : Profile
         CreateMap<Currency, CurrencyDto>();
         CreateMap<CurrencyRequest, Currency>();
 
+
+        #region WorkCalendar
+        CreateMap<WorkCalendar, WorkCalendarDto>();
+        CreateMap<WorkCalendarShift, WorkCalendarShiftDto>();
+        CreateMap<WorkCalendarException, WorkCalendarExceptionDto>();
+        CreateMap<WorkCalendarExceptionShift, WorkCalendarExceptionShiftDto>();
+        CreateMap<WorkCalendarAssignment, WorkCalendarAssignmentDto>();
+
+        CreateMap<WorkCalendarRequest, WorkCalendar>();
+
+        CreateMap<WorkCalendarShiftRequest, WorkCalendarShift>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.WorkCalendarId, opt => opt.Ignore());
+
+        CreateMap<WorkCalendarExceptionRequest, WorkCalendarException>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.WorkCalendarId, opt => opt.Ignore());
+
+        CreateMap<WorkCalendarExceptionShiftRequest, WorkCalendarExceptionShift>();
+
+        CreateMap<WorkCalendarAssignmentRequest, WorkCalendarAssignment>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.WorkCalendarId, opt => opt.Ignore());
+
+
+
+        #endregion
+
     }
 }

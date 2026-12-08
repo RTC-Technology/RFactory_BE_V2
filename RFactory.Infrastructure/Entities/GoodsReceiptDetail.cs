@@ -47,7 +47,7 @@ public partial class GoodsReceiptDetail
 
     public DateTime? ExpireDate { get; set; }
 
-    public int? PurchaseOrderDetailId { get; set; }
+    public long? PurchaseOrderDetailId { get; set; }
 
     public int? DefaultUnitId { get; set; }
 
