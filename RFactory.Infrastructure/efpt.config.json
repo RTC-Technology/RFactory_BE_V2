@@ -395,6 +395,18 @@
          "ObjectType": 0
       },
       {
+         "Name": "production_schedule",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_schedule_change_log",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_schedule_detail",
+         "ObjectType": 0
+      },
+      {
          "Name": "production_team",
          "ObjectType": 0
       },

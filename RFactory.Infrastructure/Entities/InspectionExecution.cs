@@ -56,4 +56,14 @@ public partial class InspectionExecution
     public ulong? InspectorId { get; set; }
 
     public string Remark { get; set; }
+
+    /// <summary>
+    /// ID yêu cầu kiểm tra chất lượng
+    /// </summary>
+    public ulong? InspectionRequestId { get; set; }
+
+    /// <summary>
+    /// ID công đoạn sản xuất
+    /// </summary>
+    public ulong? ProductionOrderOperationId { get; set; }
 }

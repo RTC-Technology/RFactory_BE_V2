@@ -241,7 +241,11 @@ public static class DependencyInjection
         services.AddScoped<IWorkCalendarShiftService, WorkCalendarShiftService>();  
         services.AddScoped<IWorkCalendarExceptionService, WorkCalendarExceptionService>();  
         services.AddScoped<IWorkCalendarExceptionShiftService, WorkCalendarExceptionShiftService>();  
-        services.AddScoped<IWorkCalendarAssignmentService, WorkCalendarAssignmentService>();  
+        services.AddScoped<IWorkCalendarAssignmentService, WorkCalendarAssignmentService>();
+
+        //Production Schedule
+        services.AddScoped<IProductionScheduleService, ProductionScheduleService>();  
+        services.AddScoped<IProductionScheduleDetailService, ProductionScheduleDetailService>();  
 
         return services;
     }

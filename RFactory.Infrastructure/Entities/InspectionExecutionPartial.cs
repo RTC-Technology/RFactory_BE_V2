@@ -6,9 +6,9 @@ namespace RFactory.Infrastructure.Entities;
 /// </summary>
 public partial class InspectionExecution
 {
-    public ulong? InspectionRequestId { get; set; }
+    //public ulong? InspectionRequestId { get; set; }
 
-    public ulong? ProductionOrderOperationId { get; set; }
+    //public ulong? ProductionOrderOperationId { get; set; }
 
     public bool? ApprovedForWarehouse { get; set; }
 
