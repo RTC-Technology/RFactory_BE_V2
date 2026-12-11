@@ -1,7 +1,9 @@
-using System.Net;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using RFactory.Shared.Api;
 using RFactory.Shared.Exceptions;
+using System.Net;
 
 namespace RFactory.API.Middleware;
 
@@ -28,24 +30,28 @@ public class GlobalExceptionMiddleware
         }
         catch (NotFoundException ex)
         {
-            await WriteError(context, ex.Message, HttpStatusCode.NotFound);
+            await WriteError(context, ex.Message, HttpStatusCode.NotFound, $"{ex.Message}\r\n{ex.StackTrace}");
         }
         catch (BusinessException ex)
         {
-            await WriteError(context, ex.Message, (HttpStatusCode)ex.StatusCode);
+            await WriteError(context, ex.Message, (HttpStatusCode)ex.StatusCode, $"{ex.Message}\r\n{ex.StackTrace}");
+        }
+        catch (MySqlException ex)
+        {
+            await WriteError(context, ex.Message, HttpStatusCode.InternalServerError, $"{ex.Message}\r\n{ex.StackTrace}");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);
-            await WriteError(context, "An unexpected error occurred.", HttpStatusCode.InternalServerError);
+            await WriteError(context, "An unexpected error occurred.", HttpStatusCode.InternalServerError, $"{ex.Message}\r\n{ex.StackTrace}");
         }
     }
 
-    private static async Task WriteError(HttpContext context, string message, HttpStatusCode statusCode)
+    private static async Task WriteError(HttpContext context, string message, HttpStatusCode statusCode, object? error = null)
     {
         context.Response.StatusCode = (int)statusCode;
         context.Response.ContentType = "application/json";
-        var response = ApiResponseFactory.Fail(message, statusCode);
+        var response = ApiResponseFactory.Fail(message, statusCode, error);
         await context.Response.WriteAsJsonAsync(response);
     }
 }

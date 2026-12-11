@@ -1003,4 +1003,18 @@ public static class PermissionCodes
         public const string Edit = "inspection-request.edit";
         public const string Delete = "inspection-request.delete";
     }
+    public static class ProductionSchedule
+    {
+        public const string View = "production-schedule.view";
+        public const string Add = "production-schedule.add";
+        public const string Edit = "production-schedule.edit";
+        public const string Delete = "production-schedule.delete";
+    }
+    public static class ProductionScheduleDetail
+    {
+        public const string View = "production-schedule-detail.view";
+        public const string Add = "production-schedule-detail.add";
+        public const string Edit = "production-schedule-detail.edit";
+        public const string Delete = "production-schedule-detail.delete";
+    }
 }
