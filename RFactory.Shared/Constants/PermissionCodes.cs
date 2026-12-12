@@ -1017,4 +1017,33 @@ public static class PermissionCodes
         public const string Edit = "production-schedule-detail.edit";
         public const string Delete = "production-schedule-detail.delete";
     }
+
+    public static class ProductionTask
+    {
+        public const string View = "production-task.view";
+        public const string Add = "production-task.add";
+        public const string Edit = "production-task.edit";
+        public const string Delete = "production-task.delete";
+    }
+    public static class ProductionTaskAssignment
+    {
+        public const string View = "production-task-assignment.view";
+        public const string Add = "production-task-assignment.add";
+        public const string Edit = "production-task-assignment.edit";
+        public const string Delete = "production-task-assignment.delete";
+    } 
+    public static class ProductionTaskExecution
+    {
+        public const string View = "production-task-execution.view";
+        public const string Add = "production-task-execution.add";
+        public const string Edit = "production-task-execution.edit";
+        public const string Delete = "production-task-execution.delete";
+    }
+    public static class ProductionTaskResult
+    {
+        public const string View = "production-task-result.view";
+        public const string Add = "production-task-result.add";
+        public const string Edit = "production-task-result.edit";
+        public const string Delete = "production-task-result.delete";
+    }
 }
