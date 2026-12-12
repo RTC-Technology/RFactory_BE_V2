@@ -407,6 +407,22 @@
          "ObjectType": 0
       },
       {
+         "Name": "production_task",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_task_assignment",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_task_execution",
+         "ObjectType": 0
+      },
+      {
+         "Name": "production_task_result",
+         "ObjectType": 0
+      },
+      {
          "Name": "production_team",
          "ObjectType": 0
       },

@@ -41,11 +41,11 @@ public partial class Employee
 
     public string Gender { get; set; }
 
-    public DateOnly? BirthDate { get; set; }
+    public DateTime? BirthDate { get; set; }
 
-    public DateOnly? HireDate { get; set; }
+    public DateTime? HireDate { get; set; }
 
-    public DateOnly? TerminationDate { get; set; }
+    public DateTime? TerminationDate { get; set; }
 
     public int? Status { get; set; }
 

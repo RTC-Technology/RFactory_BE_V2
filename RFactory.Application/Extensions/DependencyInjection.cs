@@ -245,7 +245,13 @@ public static class DependencyInjection
 
         //Production Schedule
         services.AddScoped<IProductionScheduleService, ProductionScheduleService>();  
-        services.AddScoped<IProductionScheduleDetailService, ProductionScheduleDetailService>();  
+        services.AddScoped<IProductionScheduleDetailService, ProductionScheduleDetailService>();
+
+        //Production task
+        services.AddScoped<IProductionTaskService, ProductionTaskService>();  
+        services.AddScoped<IProductionTaskAssignmentService, ProductionTaskAssignmentService>();  
+        services.AddScoped<IProductionTaskExecutionService, ProductionTaskExecutionService>();  
+        services.AddScoped<IProductionTaskResultService, ProductionTaskResultService>();  
 
         return services;
     }
