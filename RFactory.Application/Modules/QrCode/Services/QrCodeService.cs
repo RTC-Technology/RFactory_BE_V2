@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RFactory.Application.Modules.Administration.Services;
 using RFactory.Application.Modules.QrCode.DTOs;
 using RFactory.Infrastructure.Data;
 using RFactory.Shared.Results;
@@ -73,14 +74,21 @@ public class QrCodeService : IQrCodeService
             case "INVENTORY":
                 await LookupInventoryAsync(parsed, result, ct);
                 break;
+            case "PACKING_PACKAGE":
+                await LookupPackingPackageAsync(parsed, rawPayload, result, ct);
+                break;
             default:
-                // Fallback for custom or unknown formats
-                result.Found = true;
-                result.Title = parsed.Code;
-                result.Subtitle = $"Custom Payload: {rawPayload}";
-                result.Status = "ACTIVE";
-                result.Attributes["RawPayload"] = rawPayload;
-                result.ActionRoute = "/qr-code";
+                // Try resolving post-production packing package barcode/QR first
+                await LookupPackingPackageAsync(parsed, rawPayload, result, ct);
+                if (!result.Found)
+                {
+                    result.Found = true;
+                    result.Title = parsed.Code;
+                    result.Subtitle = $"Custom Payload: {rawPayload}";
+                    result.Status = "ACTIVE";
+                    result.Attributes["RawPayload"] = rawPayload;
+                    result.ActionRoute = "/qr-code";
+                }
                 break;
         }
 
@@ -360,6 +368,47 @@ public class QrCodeService : IQrCodeService
             res.Attributes["Quantity"] = inv.Quantity?.ToString() ?? "0";
             res.Attributes["ReservedQuantity"] = inv.ReservedQuantity?.ToString() ?? "0";
             res.ActionRoute = "/inventory";
+        }
+    }
+
+    private async Task LookupPackingPackageAsync((string EntityType, ulong? EntityId, string Code) p, string rawPayload, QrScanResultDto res, CancellationToken ct)
+    {
+        var trimmed = rawPayload.Trim();
+        var barcodeCfg = await SystemSettingService.ReadPackingBarcodeConfigAsync(_db, ct);
+        var sep = string.IsNullOrEmpty(barcodeCfg.Separator) ? "|" : barcodeCfg.Separator;
+        var tokens = trimmed
+            .Split(new[] { sep, "|", ";" }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Append(p.Code)
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Distinct()
+            .ToList();
+
+        var pkg = await _db.PackingOrderPackages
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x =>
+                (p.EntityId.HasValue && x.Id == p.EntityId.Value) ||
+                tokens.Contains(x.PackageCode) ||
+                x.BarcodePayload == trimmed, ct);
+
+        if (pkg != null)
+        {
+            var prodName = await _db.Products.AsNoTracking()
+                .Where(pr => pr.Id == pkg.ProductId)
+                .Select(pr => pr.ProductName)
+                .FirstOrDefaultAsync(ct);
+
+            res.Found = true;
+            res.EntityType = "PACKING_PACKAGE";
+            res.EntityId = pkg.Id;
+            res.Code = pkg.PackageCode;
+            res.Title = $"{pkg.PackageCode} — {prodName ?? $"Product #{pkg.ProductId}"}";
+            res.Subtitle = $"Lot: {pkg.LotNo ?? "-"} | Actual Qty: {pkg.ActualPrePackQty:0.##}";
+            res.Status = pkg.PackingStatus == 1 ? "PACKED" : "UNPACKED";
+            res.Location = $"Order #{pkg.PackingOrderId}";
+            res.Attributes["PackingOrderId"] = pkg.PackingOrderId.ToString();
+            res.Attributes["PackageCode"] = pkg.PackageCode;
+            res.Attributes["ActualPrePackQty"] = pkg.ActualPrePackQty.ToString("0.####");
+            res.ActionRoute = "/packing-orders";
         }
     }
 }
