@@ -202,6 +202,20 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<ProductionRequestItem> ProductionRequestItems { get; set; }
 
+    public virtual DbSet<ProductionSchedule> ProductionSchedules { get; set; }
+
+    public virtual DbSet<ProductionScheduleChangeLog> ProductionScheduleChangeLogs { get; set; }
+
+    public virtual DbSet<ProductionScheduleDetail> ProductionScheduleDetails { get; set; }
+
+    public virtual DbSet<ProductionTask> ProductionTasks { get; set; }
+
+    public virtual DbSet<ProductionTaskAssignment> ProductionTaskAssignments { get; set; }
+
+    public virtual DbSet<ProductionTaskExecution> ProductionTaskExecutions { get; set; }
+
+    public virtual DbSet<ProductionTaskResult> ProductionTaskResults { get; set; }
+
     public virtual DbSet<ProductionTeam> ProductionTeams { get; set; }
 
     public virtual DbSet<ProductionTeamEmployee> ProductionTeamEmployees { get; set; }
@@ -936,6 +950,7 @@ public partial class RFactoryContext : DbContext
             entity.HasIndex(e => e.EmployeeCode, "UX_EmployeeCode").IsUnique();
 
             entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.BirthDate).HasColumnType("datetime");
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -948,11 +963,13 @@ public partial class RFactoryContext : DbContext
                 .IsRequired()
                 .HasMaxLength(255);
             entity.Property(e => e.Gender).HasMaxLength(10);
+            entity.Property(e => e.HireDate).HasColumnType("datetime");
             entity.Property(e => e.NickName).HasMaxLength(100);
             entity.Property(e => e.Phone).HasMaxLength(50);
             entity.Property(e => e.Position).HasMaxLength(100);
             entity.Property(e => e.Remark).HasColumnType("text");
             entity.Property(e => e.Status).HasDefaultValueSql("'1'");
+            entity.Property(e => e.TerminationDate).HasColumnType("datetime");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
@@ -1366,6 +1383,8 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
+            entity.HasIndex(e => e.InspectionRequestId, "IX_insp_exec_request_id");
+
             entity.Property(e => e.Id).HasComment("Primary Key");
             entity.Property(e => e.CompletedAt).HasColumnType("datetime");
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
@@ -1375,8 +1394,10 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.ExecutionNo)
                 .IsRequired()
                 .HasMaxLength(50);
+            entity.Property(e => e.InspectionRequestId).HasComment("ID yêu cầu kiểm tra chất lượng");
             entity.Property(e => e.LotNo).HasMaxLength(100);
             entity.Property(e => e.ProductionOrderId).HasComment("Lệnh sản xuất");
+            entity.Property(e => e.ProductionOrderOperationId).HasComment("ID công đoạn sản xuất");
             entity.Property(e => e.Remark).HasColumnType("text");
             entity.Property(e => e.SampleSize).HasPrecision(18, 6);
             entity.Property(e => e.SerialNo).HasMaxLength(100);
@@ -3939,6 +3960,257 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
 
+        modelBuilder.Entity<ProductionSchedule>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("production_schedule", tb => tb.HasComment("Production Schedule"));
+
+            entity.HasIndex(e => e.FactoryId, "IX_FactoryId");
+
+            entity.HasIndex(e => new { e.FromDate, e.ToDate }, "IX_FromDate_ToDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.Status, "IX_Status");
+
+            entity.HasIndex(e => e.Code, "UK_Code").IsUnique();
+
+            entity.Property(e => e.Code)
+                .IsRequired()
+                .HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Description).HasColumnType("text");
+            entity.Property(e => e.FromDate).HasColumnType("datetime");
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(255);
+            entity.Property(e => e.PublishedDate).HasColumnType("datetime");
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1=Draft, 2=Published, 3=InProgress, 4=Completed, 5=Cancelled");
+            entity.Property(e => e.ToDate).HasColumnType("datetime");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionScheduleChangeLog>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("production_schedule_change_log", tb => tb.HasComment("Production Schedule Change Log"));
+
+            entity.HasIndex(e => e.ProductionScheduleDetailId, "IX_ProductionScheduleDetailId");
+
+            entity.HasIndex(e => e.ProductionScheduleId, "IX_ProductionScheduleId");
+
+            entity.Property(e => e.ChangeType).HasComment("1=Create, 2=Update, 3=Cancel, 4=Reschedule");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.NewPlannedEnd).HasColumnType("datetime");
+            entity.Property(e => e.NewPlannedStart).HasColumnType("datetime");
+            entity.Property(e => e.NewQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.OldPlannedEnd).HasColumnType("datetime");
+            entity.Property(e => e.OldPlannedStart).HasColumnType("datetime");
+            entity.Property(e => e.OldQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.Reason).HasColumnType("text");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionScheduleDetail>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("production_schedule_detail", tb => tb.HasComment("Production Schedule Detail"));
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.MachineId, "IX_MachineId");
+
+            entity.HasIndex(e => new { e.MachineId, e.PlannedStart, e.PlannedEnd }, "IX_MachineScheduleTime");
+
+            entity.HasIndex(e => e.RoutingOperationId, "IX_OperationId");
+
+            entity.HasIndex(e => e.ProductionOrderId, "IX_ProductionOrderId");
+
+            entity.HasIndex(e => e.ProductionOrderOperationId, "IX_ProductionOrderOperationId");
+
+            entity.HasIndex(e => e.ProductionScheduleId, "IX_ProductionScheduleId");
+
+            entity.Property(e => e.ActualEnd).HasColumnType("datetime");
+            entity.Property(e => e.ActualStart).HasColumnType("datetime");
+            entity.Property(e => e.CompletedQuantity).HasPrecision(18, 4);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.PlannedEnd).HasColumnType("datetime");
+            entity.Property(e => e.PlannedQuantity).HasPrecision(18, 4);
+            entity.Property(e => e.PlannedStart).HasColumnType("datetime");
+            entity.Property(e => e.Priority)
+                .HasDefaultValueSql("'3'")
+                .HasComment("Priority: 1-Urgent, 2-High, 3-Normal, 4-Low");
+            entity.Property(e => e.ProductionTime).HasPrecision(18, 2);
+            entity.Property(e => e.Sequence).HasDefaultValueSql("'1'");
+            entity.Property(e => e.SetupTime).HasPrecision(18, 2);
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1=Scheduled, 2=Ready, 3=InProgress, 4=Completed, 5=Paused, 6=Cancelled");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionTask>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_task", tb => tb.HasComment("Production task assignment"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.MachineId, "IX_MachineId");
+
+            entity.HasIndex(e => e.ProductionOrderId, "IX_ProductionOrderId");
+
+            entity.HasIndex(e => e.ProductionOrderOperationId, "IX_ProductionOrderOperationId");
+
+            entity.HasIndex(e => e.ProductionScheduleId, "IX_ProductionScheduleId");
+
+            entity.HasIndex(e => e.ProductionTeamId, "IX_ProductionTeamId");
+
+            entity.HasIndex(e => e.Status, "IX_Status");
+
+            entity.Property(e => e.ActualEndDate).HasColumnType("datetime");
+            entity.Property(e => e.ActualStartDate).HasColumnType("datetime");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.DefectQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.GoodQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.PlannedEndDate).HasColumnType("datetime");
+            entity.Property(e => e.PlannedQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.PlannedStartDate).HasColumnType("datetime");
+            entity.Property(e => e.Priority)
+                .HasDefaultValueSql("'3'")
+                .HasComment("Priority: 1-Urgent, 2-High, 3-Normal, 4-Low");
+            entity.Property(e => e.ProductionTeamId).HasComment("Assigned production team");
+            entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.ReworkQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.StartedQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1=Draft, 2=Unassigned, 3=Assigned, 4=Ready, 5=InProgress, 6=Paused, 7=Completed, 8=Cancelled");
+            entity.Property(e => e.TaskNo)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasComment("Production task number");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionTaskAssignment>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_task_assignment", tb => tb.HasComment("Production task employee assignments"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.EmployeeId, "IX_EmployeeId");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => e.ProductionTaskId, "IX_ProductionTaskId");
+
+            entity.Property(e => e.ActualDefectQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.ActualGoodQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.AssignedDate).HasColumnType("datetime");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.EmployeeId).HasComment("Assigned employee");
+            entity.Property(e => e.PlannedQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.RoleType)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1=Operator, 2=Leader, 3=Supervisor");
+            entity.Property(e => e.Status)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1=Assigned, 2=Accepted, 3=Rejected, 4=Completed, 5=Cancelled");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionTaskExecution>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_task_execution", tb => tb.HasComment("Production task execution history"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.ActionDate, "IX_ActionDate");
+
+            entity.HasIndex(e => e.EmployeeId, "IX_EmployeeId");
+
+            entity.HasIndex(e => e.ProductionTaskId, "IX_ProductionTaskId");
+
+            entity.Property(e => e.ActionDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.ActionType).HasComment("1=Start, 2=Pause, 3=Resume, 4=Complete, 5=Cancel");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Reason).HasMaxLength(500);
+            entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<ProductionTaskResult>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("production_task_result", tb => tb.HasComment("Production task production results"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.ProductionTaskAssignmentId, "IX_AssignmentId");
+
+            entity.HasIndex(e => e.EmployeeId, "IX_EmployeeId");
+
+            entity.HasIndex(e => e.ProductionTaskId, "IX_ProductionTaskId");
+
+            entity.HasIndex(e => e.ReportDate, "IX_ReportDate");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.DefectQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.GoodQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.Remark).HasColumnType("text");
+            entity.Property(e => e.ReportDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.ReworkQuantity).HasPrecision(18, 6);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
         modelBuilder.Entity<ProductionTeam>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
@@ -5544,8 +5816,6 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
-            entity.HasIndex(e => new { e.CalendarCode, e.IsDeleted }, "UX_CalendarCode").IsUnique();
-
             entity.Property(e => e.Id).HasComment("Primary Key");
             entity.Property(e => e.CalendarCode)
                 .IsRequired()
@@ -5607,8 +5877,6 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
-            entity.HasIndex(e => new { e.WorkCalendarId, e.ExceptionDate, e.IsDeleted }, "UX_CalendarExceptionDate").IsUnique();
-
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -5635,8 +5903,6 @@ public partial class RFactoryContext : DbContext
 
             entity.HasIndex(e => e.ShiftId, "IX_ShiftId");
 
-            entity.HasIndex(e => new { e.ExceptionId, e.ShiftId, e.IsDeleted }, "UX_ExceptionShift").IsUnique();
-
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -5654,8 +5920,6 @@ public partial class RFactoryContext : DbContext
             entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
 
             entity.HasIndex(e => e.ShiftId, "IX_ShiftId");
-
-            entity.HasIndex(e => new { e.WorkCalendarId, e.ShiftId, e.DayOfWeek, e.IsDeleted }, "UX_CalendarShiftDay").IsUnique();
 
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedDate)
