@@ -44,6 +44,8 @@ namespace RFactory.Application.Modules.MasterData.DTOs
         public string? CurrencyCode { get; set; }
         public int Status { get; set; }
         public string? Description { get; set; }
+        public List<UnitConversionPartnerRequest>? UnitConversionPartners { get; set; }
+
     }
 
     public class UpdateSupplierRequest
@@ -61,5 +63,6 @@ namespace RFactory.Application.Modules.MasterData.DTOs
         public string? CurrencyCode { get; set; }
         public int Status { get; set; }
         public string? Description { get; set; }
+        public List<UnitConversionPartnerRequest>? UnitConversionPartners { get; set; }
     }
 }
