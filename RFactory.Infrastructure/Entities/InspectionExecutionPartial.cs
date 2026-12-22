@@ -10,7 +10,7 @@ public partial class InspectionExecution
 
     //public ulong? ProductionOrderOperationId { get; set; }
 
-    public bool? ApprovedForWarehouse { get; set; }
+    //public bool? ApprovedForWarehouse { get; set; }
 
-    public decimal? InspectedQuantity { get; set; }
+    //public decimal? InspectedQuantity { get; set; }
 }

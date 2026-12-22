@@ -182,5 +182,9 @@ public class MasterDataProfile : Profile
 
         #endregion
 
+
+        CreateMap<UnitConversionPartner, UnitConversionPartnerDto>();
+        CreateMap<UnitConversionPartnerRequest, UnitConversionPartner>();
+
     }
 }

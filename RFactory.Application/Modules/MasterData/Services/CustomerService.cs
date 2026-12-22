@@ -17,17 +17,20 @@ namespace RFactory.Application.Modules.MasterData.Services
     {
         private readonly IRepository<Entities.Customer> _repo;
         private readonly IRepository<Entities.CustomerContact> _contactRepo;
+        private readonly IRepository<Entities.UnitConversionPartner> _unitConversionPartnerRepo;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
 
         public CustomerService(
             IRepository<Entities.Customer> repo,
             IRepository<Entities.CustomerContact> contactRepo,
+            IRepository<Entities.UnitConversionPartner> unitConversionPartnerRepo,
             IUnitOfWork unitOfWork,
             IMapper mapper)
         {
             _repo = repo;
             _contactRepo = contactRepo;
+            _unitConversionPartnerRepo = unitConversionPartnerRepo;
             _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
@@ -42,12 +45,15 @@ namespace RFactory.Application.Modules.MasterData.Services
 
             var entity = _mapper.Map<Entities.Customer>(request);
             var contacts = request.CustomerContacts ?? new List<CustomerContactRequest>();
+            var unitConversionPartners = request.UnitConversionPartners ?? new List<UnitConversionPartnerRequest>();
             return await _unitOfWork.ExecuteAsync(async token =>
             {
                 await _repo.Add(entity, token);
 
                 // 2. Map + insert Details
                 await _contactRepo.AddRange(contacts.Select(contact => ToContactEntity(contact, entity.Id)).ToList(), token);
+                await _unitConversionPartnerRepo.AddRange(
+                    unitConversionPartners.Select(partner => ToUnitConversionPartnerEntity(partner, entity.Id)).ToList(), token);
 
                 return Result<CustomerDto>.Success(_mapper.Map<CustomerDto>(entity));
             }, ct);
@@ -63,11 +69,13 @@ namespace RFactory.Application.Modules.MasterData.Services
 
             //var receiptId = (long)id;
             var items = await _contactRepo.Where(p => p.CustomerId == id, ct);
+            var unitConversionPartners = await _unitConversionPartnerRepo.Where(p => p.PartnerId == id && p.PartnerType == (int)PARTNER_TYPE.CUSTOMER, ct);
             // The lines belong to this receipt and nothing else, so they go with it instead of
             // blocking the delete — deleting is soft on both, and the pair moves together.
             return await _unitOfWork.ExecuteAsync<Result>(async token =>
             {
                 await _contactRepo.DeleteRange(items, token);
+                await _unitConversionPartnerRepo.DeleteRange(unitConversionPartners, token);
 
                 await _repo.Delete(entity, token);
                 return Result.Success();
@@ -114,6 +122,22 @@ namespace RFactory.Application.Modules.MasterData.Services
             }
 
 
+            var storedUnits = await _unitConversionPartnerRepo.Where(l => l.PartnerId == id && l.PartnerType == (int)PARTNER_TYPE.CUSTOMER, ct);
+            var unitConversionPartners = request.UnitConversionPartners;
+            var keptUnitIds = (unitConversionPartners ?? new List<UnitConversionPartnerRequest>())
+                .Where(line => line.Id != 0)
+                .Select(line => line.Id)
+                .ToHashSet();
+
+            // The list replaces the whole set, so an id from another receipt would be edited
+            // here and dropped from where it belongs. Reject the payload instead.
+            var foreignUnits = keptUnitIds.Where(lineId => storedUnits.All(s => s.Id != lineId)).ToList();
+            if (foreignUnits.Count > 0)
+            {
+                return Result<CustomerDto>.Failure($"UnitConversionPartner(s) {string.Join(", ", foreignUnits)} do not belong to Customer {id}.");
+            }
+
+
             _mapper.Map(request, entity);
 
             return await _unitOfWork.ExecuteAsync(async token =>
@@ -136,6 +160,20 @@ namespace RFactory.Application.Modules.MasterData.Services
                     await _contactRepo.AddRange(contacts.Where(l => l.Id == 0).Select(line => ToContactEntity(line, id)).ToList(), token);
                 }
 
+                if (unitConversionPartners is not null)
+                {
+                    await _unitConversionPartnerRepo.DeleteRange(storedUnits.Where(s => !keptUnitIds.Contains(s.Id)).ToList(), token);
+
+                    foreach (var line in unitConversionPartners.Where(l => l.Id != 0))
+                    {
+                        var target = storedUnits.First(s => s.Id == line.Id);
+                        _mapper.Map(line, target);
+                        await _unitConversionPartnerRepo.Update(target, token);
+                    }
+
+                    await _unitConversionPartnerRepo.AddRange(unitConversionPartners.Where(l => l.Id == 0).Select(line => ToUnitConversionPartnerEntity(line, id)).ToList(), token);
+                }
+
                 return Result<CustomerDto>.Success(_mapper.Map<CustomerDto>(entity));
             }, ct);
         }
@@ -144,6 +182,13 @@ namespace RFactory.Application.Modules.MasterData.Services
         {
             var entity = _mapper.Map<Entities.CustomerContact>(line);
             entity.CustomerId = id;
+            return entity;
+        }
+        private Entities.UnitConversionPartner ToUnitConversionPartnerEntity(UnitConversionPartnerRequest line, ulong id)
+        {
+            var entity = _mapper.Map<Entities.UnitConversionPartner>(line);
+            entity.PartnerId = id;
+            entity.PartnerType = (int)PARTNER_TYPE.CUSTOMER;
             return entity;
         }
     }

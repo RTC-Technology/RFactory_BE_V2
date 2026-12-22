@@ -253,6 +253,9 @@ public static class DependencyInjection
         services.AddScoped<IProductionTaskExecutionService, ProductionTaskExecutionService>();  
         services.AddScoped<IProductionTaskResultService, ProductionTaskResultService>();  
 
+
+        services.AddScoped<IUnitConversionPartnerService, UnitConversionPartnerService>();  
+
         return services;
     }
 }
