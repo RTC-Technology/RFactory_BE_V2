@@ -80,6 +80,7 @@ namespace RFactory.Application.Modules.MasterData.DTOs
         public string? Remark { get; set; }
         public bool? IsActive { get; set; }
         public List<CustomerContactRequest>? CustomerContacts { get; set; }
+        public List<UnitConversionPartnerRequest>? UnitConversionPartners { get; set; }
     }
 
     public class CustomerContactRequest

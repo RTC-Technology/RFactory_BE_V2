@@ -288,6 +288,8 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<UnitConversion> UnitConversions { get; set; }
 
+    public virtual DbSet<UnitConversionPartner> UnitConversionPartners { get; set; }
+
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<UserGroup> UserGroups { get; set; }
@@ -1394,6 +1396,7 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.ExecutionNo)
                 .IsRequired()
                 .HasMaxLength(50);
+            entity.Property(e => e.InspectedQuantity).HasPrecision(18, 6);
             entity.Property(e => e.InspectionRequestId).HasComment("ID yêu cầu kiểm tra chất lượng");
             entity.Property(e => e.LotNo).HasMaxLength(100);
             entity.Property(e => e.ProductionOrderId).HasComment("Lệnh sản xuất");
@@ -5592,6 +5595,46 @@ public partial class RFactoryContext : DbContext
                 .HasComment("1: MULTIPLY 2: DIVIDE");
             entity.Property(e => e.IsActive).HasDefaultValueSql("'1'");
             entity.Property(e => e.MultiplyValue).HasPrecision(24, 10);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<UnitConversionPartner>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("unit_conversion_partner", tb => tb.HasComment("Quy đổi đơn vị theo Khách hàng / Nhà cung cấp"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.HasIndex(e => new { e.IsDeleted, e.IsActive, e.PartnerType, e.PartnerId, e.ProductId, e.FromUnitId, e.ToUnitId }, "IX_Partner_Lookup");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
+            entity.Property(e => e.DivideValue).HasPrecision(24, 10);
+            entity.Property(e => e.EffectiveFrom)
+                .HasComment("Ngày bắt đầu hiệu lực (NULL = vô thời hạn)")
+                .HasColumnType("datetime");
+            entity.Property(e => e.EffectiveTo)
+                .HasComment("Ngày hết hiệu lực")
+                .HasColumnType("datetime");
+            entity.Property(e => e.FormulaType)
+                .HasDefaultValueSql("'1'")
+                .HasComment("1: MULTIPLY 2: DIVIDE");
+            entity.Property(e => e.IsActive)
+                .IsRequired()
+                .HasDefaultValueSql("'1'");
+            entity.Property(e => e.IsDefault).HasComment("ĐVT mặc định khi lên đơn cho đối tác này");
+            entity.Property(e => e.MultiplyValue).HasPrecision(24, 10);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.PartnerId).HasComment("Id của Customer hoặc Supplier");
+            entity.Property(e => e.PartnerType).HasComment("1: CUSTOMER, 2: SUPPLIER");
+            entity.Property(e => e.ProductId).HasComment("NULL = áp dụng chung cho mọi SP của đối tác");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });

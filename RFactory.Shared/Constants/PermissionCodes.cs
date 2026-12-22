@@ -1101,4 +1101,12 @@ public static class PermissionCodes
         public const string Edit = "production-task-result.edit";
         public const string Delete = "production-task-result.delete";
     }
+
+    public static class UnitConversionPartner
+    {
+        public const string View = "unit-conversion-partner.view";
+        public const string Add = "unit-conversion-partner.add";
+        public const string Edit = "unit-conversion-partner.edit";
+        public const string Delete = "unit-conversion-partner.delete";
+    }
 }

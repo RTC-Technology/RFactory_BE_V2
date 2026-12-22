@@ -66,4 +66,8 @@ public partial class InspectionExecution
     /// ID công đoạn sản xuất
     /// </summary>
     public ulong? ProductionOrderOperationId { get; set; }
+
+    public bool? ApprovedForWarehouse { get; set; }
+
+    public decimal? InspectedQuantity { get; set; }
 }
