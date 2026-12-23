@@ -8,6 +8,11 @@ public class LabelTemplateDto
     public string EntityType { get; set; } = string.Empty;
     public decimal WidthMm { get; set; }
     public decimal HeightMm { get; set; }
+    public string? PaperSizePreset { get; set; }
+    public decimal MarginTopMm { get; set; } = 2m;
+    public decimal MarginRightMm { get; set; } = 2m;
+    public decimal MarginBottomMm { get; set; } = 2m;
+    public decimal MarginLeftMm { get; set; } = 2m;
     public string Orientation { get; set; } = "LANDSCAPE";
     public bool IsDefault { get; set; }
     public bool IsActive { get; set; }
@@ -29,6 +34,11 @@ public class LabelTemplateRequest
     public string EntityType { get; set; } = string.Empty;
     public decimal WidthMm { get; set; } = 70.00m;
     public decimal HeightMm { get; set; } = 50.00m;
+    public string? PaperSizePreset { get; set; }
+    public decimal MarginTopMm { get; set; } = 2m;
+    public decimal MarginRightMm { get; set; } = 2m;
+    public decimal MarginBottomMm { get; set; } = 2m;
+    public decimal MarginLeftMm { get; set; } = 2m;
     public string Orientation { get; set; } = "LANDSCAPE";
     public bool IsDefault { get; set; }
     public bool IsActive { get; set; } = true;

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RFactory.Application.Modules.Administration.Services;
 using RFactory.Application.Modules.Auth.Services;
 using RFactory.Application.Modules.DeliveryNote.Services;
+using RFactory.Application.Modules.Disassembly.Services;
 using RFactory.Application.Modules.Equipment.Services;
 using RFactory.Application.Modules.GoodsIssue.Services;
 using RFactory.Application.Modules.GoodsReceipt.Services;
@@ -143,6 +144,13 @@ public static class DependencyInjection
         services.AddScoped<IPackingPackageService, PackingPackageService>();
         services.AddScoped<IPackingPackageItemService, PackingPackageItemService>();
         services.AddScoped<IPackingScanLogService, PackingScanLogService>();
+        services.AddScoped<IPackingBomService, PackingBomService>();
+        services.AddScoped<IPackingOrderService, PackingOrderService>();
+
+        //Disassembly
+        services.AddScoped<IDisassemblyBomService, DisassemblyBomService>();
+        services.AddScoped<IDisassemblyOrderService, DisassemblyOrderService>();
+        services.AddScoped<IDisassemblyStatisticService, DisassemblyStatisticService>();
 
         //Organization
         services.AddScoped<ICompanyService, CompanyService>();

@@ -64,7 +64,7 @@ public class LabelTemplateService : ILabelTemplateService
             return Result<LabelTemplateDto>.Failure("Template code is required.");
         }
 
-        var exists = await _db.LabelTemplates.AnyAsync(t => t.TemplateCode == code, ct);
+        var exists = await _db.LabelTemplates.IgnoreQueryFilters().AnyAsync(t => t.TemplateCode == code, ct);
         if (exists)
         {
             return Result<LabelTemplateDto>.Failure($"Template with code '{code}' already exists.");
@@ -85,6 +85,11 @@ public class LabelTemplateService : ILabelTemplateService
             EntityType = entityType,
             WidthMm = request.WidthMm > 0 ? request.WidthMm : 70.00m,
             HeightMm = request.HeightMm > 0 ? request.HeightMm : 50.00m,
+            PaperSizePreset = request.PaperSizePreset?.Trim(),
+            MarginTopMm = request.MarginTopMm >= 0 ? request.MarginTopMm : 2m,
+            MarginRightMm = request.MarginRightMm >= 0 ? request.MarginRightMm : 2m,
+            MarginBottomMm = request.MarginBottomMm >= 0 ? request.MarginBottomMm : 2m,
+            MarginLeftMm = request.MarginLeftMm >= 0 ? request.MarginLeftMm : 2m,
             Orientation = (request.Orientation ?? "LANDSCAPE").ToUpperInvariant(),
             IsDefault = request.IsDefault,
             IsActive = request.IsActive,
@@ -119,7 +124,7 @@ public class LabelTemplateService : ILabelTemplateService
             return Result<LabelTemplateDto>.Failure("Template code is required.");
         }
 
-        var clash = await _db.LabelTemplates.AnyAsync(t => t.TemplateCode == code && t.Id != id, ct);
+        var clash = await _db.LabelTemplates.IgnoreQueryFilters().AnyAsync(t => t.TemplateCode == code && t.Id != id, ct);
         if (clash)
         {
             return Result<LabelTemplateDto>.Failure($"Template with code '{code}' already exists.");
@@ -127,7 +132,7 @@ public class LabelTemplateService : ILabelTemplateService
 
         var entityType = (request.EntityType ?? entity.EntityType).ToUpperInvariant();
 
-        if (!request.IsDefault)
+        if (request.IsDefault)
         {
             await UnsetOtherDefaultsAsync(entityType, id, ct);
         }
@@ -137,6 +142,11 @@ public class LabelTemplateService : ILabelTemplateService
         entity.EntityType = entityType;
         entity.WidthMm = request.WidthMm > 0 ? request.WidthMm : entity.WidthMm;
         entity.HeightMm = request.HeightMm > 0 ? request.HeightMm : entity.HeightMm;
+        entity.PaperSizePreset = request.PaperSizePreset?.Trim();
+        entity.MarginTopMm = request.MarginTopMm >= 0 ? request.MarginTopMm : entity.MarginTopMm;
+        entity.MarginRightMm = request.MarginRightMm >= 0 ? request.MarginRightMm : entity.MarginRightMm;
+        entity.MarginBottomMm = request.MarginBottomMm >= 0 ? request.MarginBottomMm : entity.MarginBottomMm;
+        entity.MarginLeftMm = request.MarginLeftMm >= 0 ? request.MarginLeftMm : entity.MarginLeftMm;
         entity.Orientation = (request.Orientation ?? "LANDSCAPE").ToUpperInvariant();
         entity.IsDefault = request.IsDefault;
         entity.IsActive = request.IsActive;
@@ -163,6 +173,7 @@ public class LabelTemplateService : ILabelTemplateService
         }
 
         entity.IsDeleted = true;
+        entity.IsDefault = false;
         entity.UpdatedDate = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
 
@@ -206,6 +217,11 @@ public class LabelTemplateService : ILabelTemplateService
         EntityType = t.EntityType,
         WidthMm = t.WidthMm,
         HeightMm = t.HeightMm,
+        PaperSizePreset = t.PaperSizePreset,
+        MarginTopMm = t.MarginTopMm,
+        MarginRightMm = t.MarginRightMm,
+        MarginBottomMm = t.MarginBottomMm,
+        MarginLeftMm = t.MarginLeftMm,
         Orientation = t.Orientation,
         IsDefault = t.IsDefault,
         IsActive = t.IsActive ?? true,

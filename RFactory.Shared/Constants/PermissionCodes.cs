@@ -1003,6 +1003,57 @@ public static class PermissionCodes
         public const string Edit = "inspection-request.edit";
         public const string Delete = "inspection-request.delete";
     }
+
+    public static class PackingBom
+    {
+        public const string View = "packing-bom.view";
+        public const string Add = "packing-bom.add";
+        public const string Edit = "packing-bom.edit";
+        public const string Delete = "packing-bom.delete";
+    }
+
+    public static class PackingOrder
+    {
+        public const string View = "packing-order.view";
+        public const string Add = "packing-order.add";
+        public const string Edit = "packing-order.edit";
+        public const string Delete = "packing-order.delete";
+        public const string Approve = "packing-order.approve";
+    }
+
+    public static class PackingExecution
+    {
+        public const string View = "packing-execution.view";
+        public const string Add = "packing-execution.add";
+        public const string Edit = "packing-execution.edit";
+        public const string Delete = "packing-execution.delete";
+    }
+
+    public static class DisassemblyBom
+    {
+        public const string View = "disassembly-bom.view";
+        public const string Add = "disassembly-bom.add";
+        public const string Edit = "disassembly-bom.edit";
+        public const string Delete = "disassembly-bom.delete";
+    }
+
+    public static class DisassemblyOrder
+    {
+        public const string View = "disassembly-order.view";
+        public const string Add = "disassembly-order.add";
+        public const string Edit = "disassembly-order.edit";
+        public const string Delete = "disassembly-order.delete";
+        public const string Approve = "disassembly-order.approve";
+    }
+
+    public static class DisassemblyStatistic
+    {
+        public const string View = "disassembly-statistic.view";
+        public const string Add = "disassembly-statistic.add";
+        public const string Edit = "disassembly-statistic.edit";
+        public const string Delete = "disassembly-statistic.delete";
+    }
+
     public static class ProductionSchedule
     {
         public const string View = "production-schedule.view";
@@ -1010,6 +1061,7 @@ public static class PermissionCodes
         public const string Edit = "production-schedule.edit";
         public const string Delete = "production-schedule.delete";
     }
+
     public static class ProductionScheduleDetail
     {
         public const string View = "production-schedule-detail.view";
@@ -1025,13 +1077,15 @@ public static class PermissionCodes
         public const string Edit = "production-task.edit";
         public const string Delete = "production-task.delete";
     }
+
     public static class ProductionTaskAssignment
     {
         public const string View = "production-task-assignment.view";
         public const string Add = "production-task-assignment.add";
         public const string Edit = "production-task-assignment.edit";
         public const string Delete = "production-task-assignment.delete";
-    } 
+    }
+
     public static class ProductionTaskExecution
     {
         public const string View = "production-task-execution.view";
@@ -1039,6 +1093,7 @@ public static class PermissionCodes
         public const string Edit = "production-task-execution.edit";
         public const string Delete = "production-task-execution.delete";
     }
+
     public static class ProductionTaskResult
     {
         public const string View = "production-task-result.view";

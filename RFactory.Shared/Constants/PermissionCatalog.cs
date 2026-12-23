@@ -240,6 +240,50 @@ public static class PermissionCatalog
             new(PermissionCodes.ProductionOrder.Approve,        "Duyệt / phát hành lệnh sản xuất"),
             new(PermissionCodes.ProductionOrder.UpdateQcStatus, "Cập nhật trạng thái KTCL trước nhập kho"),
         }),
+        new("packing-bom", "Định mức đóng gói", new PermissionSpec[]
+        {
+            new(PermissionCodes.PackingBom.View,   "Xem định mức đóng gói"),
+            new(PermissionCodes.PackingBom.Add,    "Thêm định mức đóng gói"),
+            new(PermissionCodes.PackingBom.Edit,   "Sửa định mức đóng gói"),
+            new(PermissionCodes.PackingBom.Delete, "Xóa định mức đóng gói"),
+        }),
+        new("packing-order", "Lệnh đóng gói", new PermissionSpec[]
+        {
+            new(PermissionCodes.PackingOrder.View,    "Xem lệnh đóng gói"),
+            new(PermissionCodes.PackingOrder.Add,     "Thêm lệnh đóng gói"),
+            new(PermissionCodes.PackingOrder.Edit,    "Sửa lệnh đóng gói"),
+            new(PermissionCodes.PackingOrder.Delete,  "Xóa lệnh đóng gói"),
+            new(PermissionCodes.PackingOrder.Approve, "Duyệt lệnh đóng gói"),
+        }),
+        new("packing-execution", "Ghi nhận kết quả đóng gói", new PermissionSpec[]
+        {
+            new(PermissionCodes.PackingExecution.View,   "Xem tiến độ đóng gói"),
+            new(PermissionCodes.PackingExecution.Add,    "Ghi nhận kết quả đóng gói"),
+            new(PermissionCodes.PackingExecution.Edit,   "Sửa kết quả đóng gói"),
+            new(PermissionCodes.PackingExecution.Delete, "Xóa kết quả đóng gói"),
+        }),
+        new("disassembly-bom", "Định mức tháo dỡ (BOM tháo dỡ)", new PermissionSpec[]
+        {
+            new(PermissionCodes.DisassemblyBom.View,   "Xem định mức tháo dỡ"),
+            new(PermissionCodes.DisassemblyBom.Add,    "Thêm định mức tháo dỡ"),
+            new(PermissionCodes.DisassemblyBom.Edit,   "Sửa định mức tháo dỡ"),
+            new(PermissionCodes.DisassemblyBom.Delete, "Xóa định mức tháo dỡ"),
+        }),
+        new("disassembly-order", "Lệnh tháo dỡ", new PermissionSpec[]
+        {
+            new(PermissionCodes.DisassemblyOrder.View,    "Xem lệnh tháo dỡ"),
+            new(PermissionCodes.DisassemblyOrder.Add,     "Thêm lệnh tháo dỡ"),
+            new(PermissionCodes.DisassemblyOrder.Edit,    "Sửa lệnh tháo dỡ"),
+            new(PermissionCodes.DisassemblyOrder.Delete,  "Xóa lệnh tháo dỡ"),
+            new(PermissionCodes.DisassemblyOrder.Approve, "Duyệt lệnh tháo dỡ"),
+        }),
+        new("disassembly-statistic", "Phiếu thống kê tháo dỡ", new PermissionSpec[]
+        {
+            new(PermissionCodes.DisassemblyStatistic.View,   "Xem phiếu thống kê tháo dỡ"),
+            new(PermissionCodes.DisassemblyStatistic.Add,    "Thêm phiếu thống kê tháo dỡ"),
+            new(PermissionCodes.DisassemblyStatistic.Edit,   "Sửa phiếu thống kê tháo dỡ"),
+            new(PermissionCodes.DisassemblyStatistic.Delete, "Xóa phiếu thống kê tháo dỡ"),
+        }),
     };
 
     /// <summary>Every code in the catalogue, flattened.</summary>
