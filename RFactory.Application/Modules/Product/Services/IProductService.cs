@@ -34,8 +34,8 @@ public interface IBomService
 {
     Task<List<BomDto>> GetAllAsync(CancellationToken ct = default);
     Task<BomDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
-    Task<Result<BomDto>> CreateAsync(BomRequest request, CancellationToken ct = default);
-    Task<Result<BomDto>> UpdateAsync(ulong id, BomRequest request, CancellationToken ct = default);
+    Task<Result<BomDto>> CreateAsync(UpdateBomRequest request, CancellationToken ct = default);
+    Task<Result<BomDto>> UpdateAsync(ulong id, UpdateBomRequest request, CancellationToken ct = default);
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
 

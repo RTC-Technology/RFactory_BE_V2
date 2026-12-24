@@ -1,4 +1,5 @@
 using AutoMapper;
+using RFactory.Application.Modules.MasterData.DTOs;
 using RFactory.Application.Modules.Product.DTOs;
 using RFactory.Application.Modules.PurchaseOrder.DTOs;
 using RFactory.Infrastructure.Entities;
@@ -574,16 +575,19 @@ public class ProductService : IProductService
 public class BomService : IBomService
 {
     private readonly IRepository<Entities.Bom> _repository;
-    private readonly IRepository<Entities.BomDetail> _details;
+    private readonly IRepository<Entities.BomDetail> _detailRepo;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
     public BomService(
         IRepository<Entities.Bom> repository,
-        IRepository<Entities.BomDetail> details,
+        IRepository<Entities.BomDetail> detailRepo,
+        IUnitOfWork unitOfWork,
         IMapper mapper)
     {
         _repository = repository;
-        _details = details;
+        _detailRepo = detailRepo;
+        _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
 
@@ -596,20 +600,28 @@ public class BomService : IBomService
         return entity is null ? null : _mapper.Map<BomDto>(entity);
     }
 
-    public async Task<Result<BomDto>> CreateAsync(BomRequest request, CancellationToken ct = default)
+    public async Task<Result<BomDto>> CreateAsync(UpdateBomRequest request, CancellationToken ct = default)
     {
-        var existing = await _repository.FirstOrDefault(b => b.BomCode == request.BomCode, ct);
+        var existing = await _repository.FirstOrDefault(t => t.BomCode == request.BomCode, ct);
         if (existing is not null)
         {
-            return Result<BomDto>.Failure($"BOM code '{request.BomCode}' already exists.");
+            return Result<BomDto>.Failure($"BOM '{request.BomCode}' already exists.");
         }
 
         var entity = _mapper.Map<Entities.Bom>(request);
-        await _repository.Add(entity, ct);
-        return Result<BomDto>.Success(_mapper.Map<BomDto>(entity));
+        var details = request.BomDetails ?? new List<BomDetailRequest>();
+        return await _unitOfWork.ExecuteAsync(async token =>
+        {
+            await _repository.Add(entity, token);
+
+            // 2. Map + insert Details
+            await _detailRepo.AddRange(details.Select(b => ToLineEntity(b, entity.Id)).ToList(), token);
+
+            return Result<BomDto>.Success(_mapper.Map<BomDto>(entity));
+        }, ct);
     }
 
-    public async Task<Result<BomDto>> UpdateAsync(ulong id, BomRequest request, CancellationToken ct = default)
+    public async Task<Result<BomDto>> UpdateAsync(ulong id, UpdateBomRequest request, CancellationToken ct = default)
     {
         var entity = await _repository.GetById(id, ct);
         if (entity is null)
@@ -617,15 +629,55 @@ public class BomService : IBomService
             return Result<BomDto>.Failure($"BOM {id} was not found.");
         }
 
-        var existing = await _repository.FirstOrDefault(b => b.Id != id && b.BomCode == request.BomCode, ct);
+        var existing = await _repository.FirstOrDefault(t => t.Id != id && t.BomCode == request.BomCode, ct);
         if (existing is not null)
         {
-            return Result<BomDto>.Failure($"BOM code '{request.BomCode}' already exists.");
+            return Result<BomDto>.Failure($"BOM '{request.BomCode}' already exists.");
         }
 
+
+        var storeds = await _detailRepo.Where(l => l.BomId == (long)id, ct);
+        var details = request.BomDetails;
+        var keptIds = (details ?? new List<BomDetailRequest>())
+            .Where(line => line.Id != 0)
+            .Select(line => line.Id)
+            .ToHashSet();
+
+        // The list replaces the whole set, so an id from another receipt would be edited
+        // here and dropped from where it belongs. Reject the payload instead.
+        var foreigns = keptIds.Where(lineId => storeds.All(s => s.Id != lineId)).ToList();
+        if (foreigns.Count > 0)
+        {
+            return Result<BomDto>.Failure($"BomDetail(s) {string.Join(", ", foreigns)} do not belong to BOM {id}.");
+        }
+
+
         _mapper.Map(request, entity);
-        await _repository.Update(entity, ct);
-        return Result<BomDto>.Success(_mapper.Map<BomDto>(entity));
+
+        return await _unitOfWork.ExecuteAsync(async token =>
+        {
+            await _repository.Update(entity, token);
+
+            // A null list means the caller is editing the header only; an empty one means
+            // the receipt really has no lines left.
+
+
+            if (details is not null)
+            {
+                await _detailRepo.DeleteRange(storeds.Where(s => !keptIds.Contains(s.Id)).ToList(), token);
+
+                foreach (var line in details.Where(l => l.Id != 0))
+                {
+                    var target = storeds.First(s => s.Id == line.Id);
+                    _mapper.Map(line, target);
+                    await _detailRepo.Update(target, token);
+                }
+
+                await _detailRepo.AddRange(details.Where(l => l.Id == 0).Select(line => ToLineEntity(line, id)).ToList(), token);
+            }
+
+            return Result<BomDto>.Success(_mapper.Map<BomDto>(entity));
+        }, ct);
     }
 
     /// <summary>Deletes the BOM together with its lines — the lines exist only for it.</summary>
@@ -638,9 +690,16 @@ public class BomService : IBomService
         }
 
         var bomId = (long)id;
-        await _details.DeleteRange(await _details.Where(d => d.BomId == bomId, ct), ct);
+        await _detailRepo.DeleteRange(await _detailRepo.Where(d => d.BomId == bomId, ct), ct);
         await _repository.Delete(entity, ct);
         return Result.Success();
+    }
+
+    private BomDetail ToLineEntity(BomDetailRequest line, ulong id)
+    {
+        var entity = _mapper.Map<BomDetail>(line);
+        entity.BomId = (long)id;
+        return entity;
     }
 }
 

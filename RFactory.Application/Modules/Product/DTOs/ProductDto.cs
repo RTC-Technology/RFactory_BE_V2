@@ -142,6 +142,17 @@ public class BomRequest
     public bool IsActive { get; set; } = true;
     public List<BomDetailRequest>? BomDetails { get; set; }
 }
+public class UpdateBomRequest
+{
+    //public ulong Id { get; set; }
+    public long? ProductId { get; set; }
+    public string BomCode { get; set; }
+    public string BomName { get; set; }
+    public string? Version { get; set; }
+    public int? Status { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<BomDetailRequest>? BomDetails { get; set; }
+}
 
 // ─── BOM line ────────────────────────────────────────────────────────────────
 
