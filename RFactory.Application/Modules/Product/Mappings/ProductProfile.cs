@@ -27,7 +27,7 @@ public class ProductProfile : Profile
         CreateMap<Entities.Bom, BomDto>()
             .ForMember(dest => dest.IsActive, opt => opt.MapFrom(src => src.IsActive == true));
         CreateMap<BomRequest, Entities.Bom>();
-        //CreateMap<UpdateBomRequest, Entities.Bom>();
+        CreateMap<UpdateBomRequest, Entities.Bom>();
 
         CreateMap<Entities.BomDetail, BomDetailDto>();
         CreateMap<BomDetailRequest, Entities.BomDetail>();
