@@ -224,6 +224,9 @@ public class RoutingOperationDto
     public string? Description { get; set; }
     public bool IsFinishOperation { get; set; }
     public bool IsOutputOperation { get; set; }
+    public ulong? MachineId { get; set; }
+    public string? MachineCode { get; set; }
+    public string? MachineName { get; set; }
 }
 
 public class RoutingOperationRequest
@@ -236,5 +239,6 @@ public class RoutingOperationRequest
     public string? Description { get; set; }
     public bool IsFinishOperation { get; set; }
     public bool IsOutputOperation { get; set; }
+    public ulong? MachineId { get; set; }
 }
 

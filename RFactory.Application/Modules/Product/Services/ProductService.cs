@@ -176,6 +176,7 @@ public class ProductService : IProductService
 
     private readonly IRepository<Entities.Routing> _routing;
     private readonly IRepository<Entities.RoutingOperation> _routingOp;
+    private readonly IRepository<Entities.Machine> _machines;
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
@@ -186,6 +187,7 @@ public class ProductService : IProductService
         IRepository<Entities.BomDetail> bomDetails,
         IRepository<Entities.Routing> routing,
         IRepository<Entities.RoutingOperation> routingOp,
+        IRepository<Entities.Machine> machines,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
@@ -194,6 +196,7 @@ public class ProductService : IProductService
         _bomDetails = bomDetails;
         _routing = routing;
         _routingOp = routingOp;
+        _machines = machines;
 
         _unitOfWork = unitOfWork;
         _mapper = mapper;
@@ -216,9 +219,16 @@ public class ProductService : IProductService
             return Result<ProductDto>.Failure($"Product code '{request.ProductCode}' already exists.");
         }
 
-        var entity = _mapper.Map<Entities.Product>(request);
-        var bomRequests = request.Boms ?? new List<BomRequest>();
         var routingRequests = request.Routings ?? new List<RoutingRequest>();
+        var machineCheck = await ValidateRoutingMachinesAsync(routingRequests, ct);
+        if (!machineCheck.Succeeded)
+        {
+            return Result<ProductDto>.Failure(machineCheck.Error!);
+        }
+
+        var entity = _mapper.Map<Entities.Product>(request);
+
+        var bomRequests = request.Boms ?? new List<BomRequest>();
 
         return await _unitOfWork.ExecuteAsync(async token =>
         {
@@ -311,6 +321,15 @@ public class ProductService : IProductService
         if (foreignRoutingIds.Count > 0)
         {
             return Result<ProductDto>.Failure($"Routing(s) {string.Join(", ", foreignRoutingIds)} do not belong to Product {id}.");
+        }
+
+        if (routingRequests is not null)
+        {
+            var machineCheck = await ValidateRoutingMachinesAsync(routingRequests, ct);
+            if (!machineCheck.Succeeded)
+            {
+                return Result<ProductDto>.Failure(machineCheck.Error!);
+            }
         }
 
         _mapper.Map(request, entity);
@@ -501,12 +520,18 @@ public class ProductService : IProductService
                     // Update existing details
                     foreach (var detailRequest in details.Where(x => x.Id != 0))
                     {
-                        var detail = storedDetails.First(x => x.Id == detailRequest.Id);
+                        var detail = storedDetails.FirstOrDefault(x => x.Id == detailRequest.Id);
+                        if (detail is null)
+                        {
+                            throw new RFactory.Shared.Exceptions.BusinessException(
+                                $"Routing operation {detailRequest.Id} does not belong to Routing {routing.Id}.");
+                        }
 
                         _mapper.Map(detailRequest, detail);
 
                         // Không cho phép đổi BOM
                         detail.RoutingId = (long)routing.Id;
+                        detail.MachineId = detailRequest.MachineId is > 0 ? detailRequest.MachineId : null;
 
                         await _routingOp.Update(detail, token);
                     }
@@ -568,7 +593,31 @@ public class ProductService : IProductService
     {
         var entity = _mapper.Map<Entities.RoutingOperation>(line);
         entity.RoutingId = (long)id;
+        entity.MachineId = line.MachineId is > 0 ? line.MachineId : null;
         return entity;
+    }
+
+    private async Task<Result> ValidateRoutingMachinesAsync(IEnumerable<RoutingRequest> routings, CancellationToken ct)
+    {
+        var machineIds = routings
+            .Where(r => r.RoutingOperations is not null)
+            .SelectMany(r => r.RoutingOperations!)
+            .Where(op => op.MachineId is > 0)
+            .Select(op => op.MachineId!.Value)
+            .Distinct()
+            .ToList();
+
+        if (machineIds.Count == 0) return Result.Success();
+
+        var found = await _machines.Where(m => machineIds.Contains(m.Id), ct);
+        var foundIds = found.Select(m => m.Id).ToHashSet();
+        var missing = machineIds.Where(id => !foundIds.Contains(id)).ToList();
+        if (missing.Count > 0)
+        {
+            return Result.Failure($"Device / machine #{string.Join(", #", missing)} was not found.");
+        }
+
+        return Result.Success();
     }
 }
 
@@ -814,28 +863,50 @@ public class RoutingService : IRoutingService
 public class RoutingOperationService : IRoutingOperationService
 {
     private readonly IRepository<Entities.RoutingOperation> _repository;
+    private readonly IRepository<Entities.Machine> _machines;
     private readonly IMapper _mapper;
 
-    public RoutingOperationService(IRepository<Entities.RoutingOperation> repository, IMapper mapper)
+    public RoutingOperationService(
+        IRepository<Entities.RoutingOperation> repository,
+        IRepository<Entities.Machine> machines,
+        IMapper mapper)
     {
         _repository = repository;
+        _machines = machines;
         _mapper = mapper;
     }
 
     public async Task<List<RoutingOperationDto>> GetAllAsync(CancellationToken ct = default)
-        => _mapper.Map<List<RoutingOperationDto>>(await _repository.GetAll(ct));
+    {
+        var items = _mapper.Map<List<RoutingOperationDto>>(await _repository.GetAll(ct));
+        await HydrateMachinesAsync(items, ct);
+        return items;
+    }
 
     public async Task<RoutingOperationDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
     {
         var entity = await _repository.GetById(id, ct);
-        return entity is null ? null : _mapper.Map<RoutingOperationDto>(entity);
+        if (entity is null) return null;
+        var dto = _mapper.Map<RoutingOperationDto>(entity);
+        await HydrateMachinesAsync(new[] { dto }, ct);
+        return dto;
     }
 
     public async Task<Result<RoutingOperationDto>> CreateAsync(RoutingOperationRequest request, CancellationToken ct = default)
     {
+        var machineId = request.MachineId is > 0 ? request.MachineId : null;
+        if (machineId.HasValue && await _machines.GetById(machineId.Value, ct) is null)
+        {
+            return Result<RoutingOperationDto>.Failure($"Machine {machineId.Value} was not found.");
+        }
+
         var entity = _mapper.Map<Entities.RoutingOperation>(request);
+        entity.MachineId = machineId;
         await _repository.Add(entity, ct);
-        return Result<RoutingOperationDto>.Success(_mapper.Map<RoutingOperationDto>(entity));
+
+        var dto = _mapper.Map<RoutingOperationDto>(entity);
+        await HydrateMachinesAsync(new[] { dto }, ct);
+        return Result<RoutingOperationDto>.Success(dto);
     }
 
     public async Task<Result<RoutingOperationDto>> UpdateAsync(ulong id, RoutingOperationRequest request, CancellationToken ct = default)
@@ -846,9 +917,37 @@ public class RoutingOperationService : IRoutingOperationService
             return Result<RoutingOperationDto>.Failure($"Routing operation {id} was not found.");
         }
 
+        var machineId = request.MachineId is > 0 ? request.MachineId : null;
+        if (machineId.HasValue && await _machines.GetById(machineId.Value, ct) is null)
+        {
+            return Result<RoutingOperationDto>.Failure($"Machine {machineId.Value} was not found.");
+        }
+
         _mapper.Map(request, entity);
+        entity.MachineId = machineId;
         await _repository.Update(entity, ct);
-        return Result<RoutingOperationDto>.Success(_mapper.Map<RoutingOperationDto>(entity));
+
+        var dto = _mapper.Map<RoutingOperationDto>(entity);
+        await HydrateMachinesAsync(new[] { dto }, ct);
+        return Result<RoutingOperationDto>.Success(dto);
+    }
+
+    private async Task HydrateMachinesAsync(IEnumerable<RoutingOperationDto> items, CancellationToken ct)
+    {
+        var list = items.ToList();
+        var machineIds = list.Where(i => i.MachineId is > 0).Select(i => i.MachineId!.Value).Distinct().ToList();
+        if (machineIds.Count == 0) return;
+
+        var machines = await _machines.Where(m => machineIds.Contains(m.Id), ct);
+        var map = machines.ToDictionary(m => m.Id);
+        foreach (var item in list)
+        {
+            if (item.MachineId.HasValue && map.TryGetValue(item.MachineId.Value, out var m))
+            {
+                item.MachineCode = m.MachineCode;
+                item.MachineName = m.MachineName;
+            }
+        }
     }
 
     public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)

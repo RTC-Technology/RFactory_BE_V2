@@ -71,6 +71,11 @@ public partial class RFactoryContext
             entity.Property(e => e.RefreshTokenExpiryTime).HasColumnType("datetime");
         });
 
+        modelBuilder.Entity<RoutingOperation>(entity =>
+        {
+            entity.HasIndex(e => e.MachineId, "IX_routing_operation_machine_id");
+        });
+
         // ── ProductionOrder ──────────────────────────────────────────────────
         modelBuilder.Entity<ProductionOrder>(entity =>
         {

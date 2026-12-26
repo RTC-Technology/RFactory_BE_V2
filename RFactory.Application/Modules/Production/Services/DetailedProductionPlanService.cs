@@ -846,17 +846,26 @@ public class DetailedProductionPlanService : IDetailedProductionPlanService
 
         if (ops.Count == 0) return;
 
+        var machineIds = ops.Where(o => o.MachineId.HasValue).Select(o => o.MachineId!.Value).Distinct().ToList();
+        var machineNames = machineIds.Count > 0
+            ? await _context.Machines.AsNoTracking()
+                .Where(m => machineIds.Contains(m.Id) && !m.IsDeleted)
+                .ToDictionaryAsync(m => m.Id, m => m.MachineName ?? string.Empty)
+            : new Dictionary<ulong, string>();
+
         int seq = 1;
         foreach (var op in ops)
         {
             var ordOp = new ProductionOrderOperation
             {
                 ProductionOrderId = productionOrderId,
+                RoutingOperationId = op.Id,
                 Sequence = op.Sequence ?? seq++,
                 OperationCode = op.RoutingOperationCode ?? $"OP-{seq}",
                 OperationName = op.RoutingOperationName ?? $"Công đoạn {seq}",
                 WorkCenterId = null,
-                MachineId = null,
+                MachineId = op.MachineId,
+                MachineName = op.MachineId.HasValue && machineNames.TryGetValue(op.MachineId.Value, out var mName) && !string.IsNullOrEmpty(mName) ? mName : null,
                 Status = 1, // NotStarted
                 Remark = op.Description,
                 CreatedBy = currentUser,

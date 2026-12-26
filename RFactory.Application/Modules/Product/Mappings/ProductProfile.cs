@@ -39,7 +39,8 @@ public class ProductProfile : Profile
         //CreateMap<UpdateRoutingRequest, Entities.Routing>();
 
         CreateMap<Entities.RoutingOperation, RoutingOperationDto>();
-        CreateMap<RoutingOperationRequest, Entities.RoutingOperation>();
+        CreateMap<RoutingOperationRequest, Entities.RoutingOperation>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore());
         //CreateMap<UpdateRoutingOperationRequest, Entities.RoutingOperation>();
     }
 }
