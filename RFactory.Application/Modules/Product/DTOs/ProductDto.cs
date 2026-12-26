@@ -152,6 +152,7 @@ public class UpdateBomRequest
     public int? Status { get; set; }
     public bool IsActive { get; set; } = true;
     public List<BomDetailRequest>? BomDetails { get; set; }
+    public List<BomProductRequest>? BomProducts { get; set; }
 }
 
 // ─── BOM line ────────────────────────────────────────────────────────────────
@@ -183,6 +184,37 @@ public class BomDetailRequest
     public long? UnitId { get; set; }
     public decimal? ScrapRate { get; set; }
     public int? FixedScrapQty { get; set; }
+}
+
+public class BomProductDto
+{
+    /// <summary>
+    /// Primary Key
+    /// </summary>
+    public ulong Id { get; set; }
+
+    public DateTime CreatedDate { get; set; }
+
+    public string CreatedBy { get; set; }
+
+    public DateTime? UpdatedDate { get; set; }
+
+    public string UpdatedBy { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public ulong BomId { get; set; }
+
+    public ulong? ProductId { get; set; }
+}
+public class BomProductRequest
+{
+   
+    public ulong Id { get; set; }
+
+    public ulong BomId { get; set; }
+
+    public ulong? ProductId { get; set; }
 }
 
 // ─── Routing (process specification) ────────────────────────────────────────

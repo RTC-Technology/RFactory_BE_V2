@@ -5,6 +5,8 @@ using RFactory.Application.Modules.PurchaseOrder.DTOs;
 using RFactory.Infrastructure.Entities;
 using RFactory.Infrastructure.Persistence;
 using RFactory.Shared.Results;
+using System.Linq;
+using static RFactory.Shared.Constants.PermissionCodes;
 using Entities = RFactory.Infrastructure.Entities;
 
 namespace RFactory.Application.Modules.Product.Services;
@@ -173,6 +175,7 @@ public class ProductService : IProductService
 
     private readonly IRepository<Entities.Bom> _boms;
     private readonly IRepository<Entities.BomDetail> _bomDetails;
+    private readonly IRepository<Entities.BomProduct> _bomProducts;
 
     private readonly IRepository<Entities.Routing> _routing;
     private readonly IRepository<Entities.RoutingOperation> _routingOp;
@@ -184,6 +187,7 @@ public class ProductService : IProductService
         IRepository<Entities.Product> repository,
         IRepository<Entities.Bom> boms,
         IRepository<Entities.BomDetail> bomDetails,
+        IRepository<Entities.BomProduct> bomProducts,
         IRepository<Entities.Routing> routing,
         IRepository<Entities.RoutingOperation> routingOp,
         IUnitOfWork unitOfWork,
@@ -192,6 +196,8 @@ public class ProductService : IProductService
         _repository = repository;
         _boms = boms;
         _bomDetails = bomDetails;
+        _bomProducts = bomProducts;
+
         _routing = routing;
         _routingOp = routingOp;
 
@@ -237,6 +243,17 @@ public class ProductService : IProductService
                 bom.ProductId = (long)entity.Id;
                 await _boms.Add(bom, token);
                 await _bomDetails.AddRange(bomLines.Select(line => ToLineEntity(line, bom.Id)).ToList(), token);
+
+                var bomProducts = await _bomProducts.Where(bp => bp.BomId == bom.Id && bp.ProductId == entity.Id, ct);
+                if (bomProducts is null || !bomProducts.Any())
+                {
+                    var bomProduct = new Entities.BomProduct
+                    {
+                        BomId = bom.Id,
+                        ProductId = entity.Id
+                    };
+                    await _bomProducts.Add(bomProduct, token);
+                }
             }
 
             // 2. Map + insert routing
@@ -341,6 +358,12 @@ public class ProductService : IProductService
 
                 await _boms.DeleteRange(bomRemoves, token);
 
+                var bomProductRemoves = await _bomProducts.Where(bp => bomRemoves.Select(x=>x.Id).Contains(bp.BomId) && bp.ProductId == id, ct);
+                if (bomProductRemoves is not null && bomProductRemoves.Any())
+                {
+                    await _bomProducts.DeleteRange(bomProductRemoves, token);
+                }
+
                 // =========================
                 // 3. Update / Add BOM
                 // =========================
@@ -402,8 +425,7 @@ public class ProductService : IProductService
                     // Update existing details
                     foreach (var detailRequest in details.Where(x => x.Id != 0))
                     {
-                        var detail = storedDetails
-                            .First(x => x.Id == detailRequest.Id);
+                        var detail = storedDetails.First(x => x.Id == detailRequest.Id);
 
                         _mapper.Map(detailRequest, detail);
 
@@ -420,6 +442,17 @@ public class ProductService : IProductService
                         .ToList();
 
                     await _bomDetails.AddRange(detailAdds, token);
+
+                    var bomProducts = await _bomProducts.Where(bp => bp.BomId == bom.Id && bp.ProductId == id, ct);
+                    if (bomProducts is null || !bomProducts.Any())
+                    {
+                        var bomProduct = new Entities.BomProduct
+                        {
+                            BomId = bom.Id,
+                            ProductId = entity.Id
+                        };
+                        await _bomProducts.Add(bomProduct, token);
+                    }
                 }
             }
 
@@ -576,17 +609,20 @@ public class BomService : IBomService
 {
     private readonly IRepository<Entities.Bom> _repository;
     private readonly IRepository<Entities.BomDetail> _detailRepo;
+    private readonly IRepository<Entities.BomProduct> _bomProductRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
     public BomService(
         IRepository<Entities.Bom> repository,
         IRepository<Entities.BomDetail> detailRepo,
+        IRepository<Entities.BomProduct> bomProductRepo,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
         _repository = repository;
         _detailRepo = detailRepo;
+        _bomProductRepo = bomProductRepo;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
@@ -610,12 +646,14 @@ public class BomService : IBomService
 
         var entity = _mapper.Map<Entities.Bom>(request);
         var details = request.BomDetails ?? new List<BomDetailRequest>();
+        var products = request.BomProducts ?? new List<BomProductRequest>();
         return await _unitOfWork.ExecuteAsync(async token =>
         {
             await _repository.Add(entity, token);
 
             // 2. Map + insert Details
             await _detailRepo.AddRange(details.Select(b => ToLineEntity(b, entity.Id)).ToList(), token);
+            await _bomProductRepo.AddRange(products.Select(b => ToProductLineEntity(b, entity.Id)).ToList(), token);
 
             return Result<BomDto>.Success(_mapper.Map<BomDto>(entity));
         }, ct);
@@ -648,9 +686,24 @@ public class BomService : IBomService
         var foreigns = keptIds.Where(lineId => storeds.All(s => s.Id != lineId)).ToList();
         if (foreigns.Count > 0)
         {
-            return Result<BomDto>.Failure($"BomDetail(s) {string.Join(", ", foreigns)} do not belong to BOM {id}.");
+            return Result<BomDto>.Failure($"Bom Detail(s) {string.Join(", ", foreigns)} do not belong to BOM {id}.");
         }
 
+
+        var storedProducts = await _bomProductRepo.Where(l => l.BomId == id, ct);
+        var products = request.BomProducts;
+        var keptProductIds = (products ?? new List<BomProductRequest>())
+            .Where(line => line.Id != 0)
+            .Select(line => line.Id)
+            .ToHashSet();
+
+        // The list replaces the whole set, so an id from another receipt would be edited
+        // here and dropped from where it belongs. Reject the payload instead.
+        var foreignProducts = keptProductIds.Where(lineId => storedProducts.All(s => s.Id != lineId)).ToList();
+        if (foreignProducts.Count > 0)
+        {
+            return Result<BomDto>.Failure($"Bom Product(s) {string.Join(", ", foreignProducts)} do not belong to BOM {id}.");
+        }
 
         _mapper.Map(request, entity);
 
@@ -675,6 +728,19 @@ public class BomService : IBomService
 
                 await _detailRepo.AddRange(details.Where(l => l.Id == 0).Select(line => ToLineEntity(line, id)).ToList(), token);
             }
+            if (products is not null)
+            {
+                await _bomProductRepo.DeleteRange(storedProducts.Where(s => !keptProductIds.Contains(s.Id)).ToList(), token);
+
+                foreach (var line in products.Where(l => l.Id != 0))
+                {
+                    var target = storedProducts.First(s => s.Id == line.Id);
+                    _mapper.Map(line, target);
+                    await _bomProductRepo.Update(target, token);
+                }
+
+                await _bomProductRepo.AddRange(products.Where(l => l.Id == 0).Select(line => ToProductLineEntity(line, id)).ToList(), token);
+            }
 
             return Result<BomDto>.Success(_mapper.Map<BomDto>(entity));
         }, ct);
@@ -689,16 +755,23 @@ public class BomService : IBomService
             return Result.Failure($"BOM {id} was not found.");
         }
 
-        var bomId = (long)id;
-        await _detailRepo.DeleteRange(await _detailRepo.Where(d => d.BomId == bomId, ct), ct);
+        //var bomId = (long)id;
+        await _detailRepo.DeleteRange(await _detailRepo.Where(d => d.BomId == (long)id, ct), ct);
+        await _bomProductRepo.DeleteRange(await _bomProductRepo.Where(d => d.BomId == id, ct), ct);
         await _repository.Delete(entity, ct);
         return Result.Success();
     }
 
-    private BomDetail ToLineEntity(BomDetailRequest line, ulong id)
+    private Entities.BomDetail ToLineEntity(BomDetailRequest line, ulong id)
     {
-        var entity = _mapper.Map<BomDetail>(line);
+        var entity = _mapper.Map<Entities.BomDetail>(line);
         entity.BomId = (long)id;
+        return entity;
+    }
+    private Entities.BomProduct ToProductLineEntity(BomProductRequest line, ulong id)
+    {
+        var entity = _mapper.Map<Entities.BomProduct>(line);
+        entity.BomId = id;
         return entity;
     }
 }
@@ -747,6 +820,52 @@ public class BomDetailService : IBomDetailService
     {
         var deleted = await _repository.DeleteById(id, ct);
         return deleted ? Result.Success() : Result.Failure($"BOM line {id} was not found.");
+    }
+}
+public class BomProductService : IBomProductService
+{
+    private readonly IRepository<Entities.BomProduct> _repository;
+    private readonly IMapper _mapper;
+
+    public BomProductService(IRepository<Entities.BomProduct> repository, IMapper mapper)
+    {
+        _repository = repository;
+        _mapper = mapper;
+    }
+
+    public async Task<List<BomProductDto>> GetAllAsync(CancellationToken ct = default)
+        => _mapper.Map<List<BomProductDto>>(await _repository.GetAll(ct));
+
+    public async Task<BomProductDto?> GetByIdAsync(ulong id, CancellationToken ct = default)
+    {
+        var entity = await _repository.GetById(id, ct);
+        return entity is null ? null : _mapper.Map<BomProductDto>(entity);
+    }
+
+    public async Task<Result<BomProductDto>> CreateAsync(BomProductRequest request, CancellationToken ct = default)
+    {
+        var entity = _mapper.Map<Entities.BomProduct>(request);
+        await _repository.Add(entity, ct);
+        return Result<BomProductDto>.Success(_mapper.Map<BomProductDto>(entity));
+    }
+
+    public async Task<Result<BomProductDto>> UpdateAsync(ulong id, BomProductRequest request, CancellationToken ct = default)
+    {
+        var entity = await _repository.GetById(id, ct);
+        if (entity is null)
+        {
+            return Result<BomProductDto>.Failure($"BOM product {id} was not found.");
+        }
+
+        _mapper.Map(request, entity);
+        await _repository.Update(entity, ct);
+        return Result<BomProductDto>.Success(_mapper.Map<BomProductDto>(entity));
+    }
+
+    public async Task<Result> DeleteAsync(ulong id, CancellationToken ct = default)
+    {
+        var deleted = await _repository.DeleteById(id, ct);
+        return deleted ? Result.Success() : Result.Failure($"BOM product {id} was not found.");
     }
 }
 

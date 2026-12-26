@@ -20,6 +20,8 @@ public partial class RFactoryContext : DbContext
 
     public virtual DbSet<BomDetail> BomDetails { get; set; }
 
+    public virtual DbSet<BomProduct> BomProducts { get; set; }
+
     public virtual DbSet<Company> Companies { get; set; }
 
     public virtual DbSet<Country> Countries { get; set; }
@@ -397,6 +399,27 @@ public partial class RFactoryContext : DbContext
             entity.Property(e => e.ScrapRate)
                 .HasPrecision(8, 4)
                 .HasComment("% hao hụt");
+            entity.Property(e => e.UpdatedBy).HasMaxLength(50);
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<BomProduct>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity
+                .ToTable("bom_product", tb => tb.HasComment("Base Template Table"))
+                .UseCollation("utf8mb4_unicode_ci");
+
+            entity.HasIndex(e => e.CreatedDate, "IX_CreatedDate");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_IsDeleted");
+
+            entity.Property(e => e.Id).HasComment("Primary Key");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("datetime");
             entity.Property(e => e.UpdatedBy).HasMaxLength(50);
             entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
         });
@@ -1720,11 +1743,26 @@ public partial class RFactoryContext : DbContext
                 .HasColumnName("is_active");
             entity.Property(e => e.IsDefault).HasColumnName("is_default");
             entity.Property(e => e.IsDeleted).HasColumnName("is_deleted");
+            entity.Property(e => e.MarginBottomMm)
+                .HasPrecision(8, 2)
+                .HasDefaultValueSql("'2.00'");
+            entity.Property(e => e.MarginLeftMm)
+                .HasPrecision(8, 2)
+                .HasDefaultValueSql("'2.00'");
+            entity.Property(e => e.MarginRightMm)
+                .HasPrecision(8, 2)
+                .HasDefaultValueSql("'2.00'");
+            entity.Property(e => e.MarginTopMm)
+                .HasPrecision(8, 2)
+                .HasDefaultValueSql("'2.00'");
             entity.Property(e => e.Orientation)
                 .IsRequired()
                 .HasMaxLength(20)
                 .HasDefaultValueSql("'LANDSCAPE'")
                 .HasColumnName("orientation");
+            entity.Property(e => e.PaperSizePreset)
+                .HasMaxLength(50)
+                .HasComment("Khổ giấy định sẵn (VD: 100x70mm)");
             entity.Property(e => e.QrSizePx)
                 .HasDefaultValueSql("'150'")
                 .HasColumnName("qr_size_px");

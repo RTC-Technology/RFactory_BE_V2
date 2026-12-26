@@ -108,6 +108,13 @@ public static class PermissionCodes
         public const string Edit = "bom-detail.edit";
         public const string Delete = "bom-detail.delete";
     }
+    public static class BomProduct
+    {
+        public const string View = "bom-product.view";
+        public const string Add = "bom-product.add";
+        public const string Edit = "bom-product.edit";
+        public const string Delete = "bom-product.delete";
+    }
 
     public static class Routing
     {

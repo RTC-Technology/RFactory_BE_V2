@@ -47,6 +47,14 @@ public interface IBomDetailService
     Task<Result<BomDetailDto>> UpdateAsync(ulong id, BomDetailRequest request, CancellationToken ct = default);
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
+public interface IBomProductService
+{
+    Task<List<BomProductDto>> GetAllAsync(CancellationToken ct = default);
+    Task<BomProductDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+    Task<Result<BomProductDto>> CreateAsync(BomProductRequest request, CancellationToken ct = default);
+    Task<Result<BomProductDto>> UpdateAsync(ulong id, BomProductRequest request, CancellationToken ct = default);
+    Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+}
 
 public interface IRoutingService
 {

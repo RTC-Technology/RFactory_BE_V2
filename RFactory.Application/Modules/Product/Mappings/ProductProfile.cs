@@ -31,6 +31,9 @@ public class ProductProfile : Profile
 
         CreateMap<Entities.BomDetail, BomDetailDto>();
         CreateMap<BomDetailRequest, Entities.BomDetail>();
+
+        CreateMap<Entities.BomProduct, BomProductDto>();
+        CreateMap<BomProductRequest, Entities.BomProduct>();
         //CreateMap<UpdateBomDetailRequest, Entities.BomDetail>();
 
         CreateMap<Entities.Routing, RoutingDto>()
