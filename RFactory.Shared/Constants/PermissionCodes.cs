@@ -131,6 +131,13 @@ public static class PermissionCodes
         public const string Edit = "routing-operation.edit";
         public const string Delete = "routing-operation.delete";
     }
+    public static class RoutingProduct
+    {
+        public const string View = "routing-product.view";
+        public const string Add = "routing-product.add";
+        public const string Edit = "routing-product.edit";
+        public const string Delete = "routing-product.delete";
+    }
 
     public static class Shift
     {

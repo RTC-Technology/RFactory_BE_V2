@@ -60,8 +60,8 @@ public interface IRoutingService
 {
     Task<List<RoutingDto>> GetAllAsync(CancellationToken ct = default);
     Task<RoutingDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
-    Task<Result<RoutingDto>> CreateAsync(RoutingRequest request, CancellationToken ct = default);
-    Task<Result<RoutingDto>> UpdateAsync(ulong id, RoutingRequest request, CancellationToken ct = default);
+    Task<Result<RoutingDto>> CreateAsync(UpdateRoutingRequest request, CancellationToken ct = default);
+    Task<Result<RoutingDto>> UpdateAsync(ulong id, UpdateRoutingRequest request, CancellationToken ct = default);
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
 
@@ -74,3 +74,11 @@ public interface IRoutingOperationService
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
 
+public interface IRoutingProductService
+{
+    Task<List<RoutingProductDto>> GetAllAsync(CancellationToken ct = default);
+    Task<RoutingProductDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+    Task<Result<RoutingProductDto>> CreateAsync(RoutingProductRequest request, CancellationToken ct = default);
+    Task<Result<RoutingProductDto>> UpdateAsync(ulong id, RoutingProductRequest request, CancellationToken ct = default);
+    Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+}

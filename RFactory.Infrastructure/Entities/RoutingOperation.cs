@@ -25,7 +25,7 @@ public partial class RoutingOperation
 
     public bool IsDeleted { get; set; }
 
-    public long? RoutingId { get; set; }
+    public ulong? RoutingId { get; set; }
 
     public int? Sequence { get; set; }
 
@@ -38,4 +38,6 @@ public partial class RoutingOperation
     public bool IsFinishOperation { get; set; }
 
     public bool IsOutputOperation { get; set; }
+
+    public ulong? MachineId { get; set; }
 }

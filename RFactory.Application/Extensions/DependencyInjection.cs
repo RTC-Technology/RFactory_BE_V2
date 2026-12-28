@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<IBomProductService, BomProductService>();
         services.AddScoped<IRoutingService, RoutingService>();
         services.AddScoped<IRoutingOperationService, RoutingOperationService>();
+        services.AddScoped<IRoutingProductService, RoutingProductService>();
 
         // Production
         services.AddScoped<IProductionOrderService, ProductionOrderService>();

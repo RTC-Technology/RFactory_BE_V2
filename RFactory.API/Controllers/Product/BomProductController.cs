@@ -9,8 +9,8 @@ using RFactory.Shared.Constants;
 
 namespace RFactory.API.Controllers.Product
 {
-    [Route("api/[controller]")]
     [Route("api/product/bom-products")]
+    [ApiController]
     [Authorize]
     public class BomProductController : ControllerBase
     {
