@@ -963,8 +963,8 @@ public class DisassemblyOrderService : IDisassemblyOrderService
         var allBoms = bomMap.Values.ToList();
         var sort = 1;
 
-        var routingIds = allBoms.Where(b => b.RoutingId.HasValue).Select(b => (long)b.RoutingId!.Value)
-            .Concat(request.SourceItems.Where(s => s.RoutingId.HasValue).Select(s => (long)s.RoutingId!.Value))
+        var routingIds = allBoms.Where(b => b.RoutingId.HasValue).Select(b => b.RoutingId!.Value)
+            .Concat(request.SourceItems.Where(s => s.RoutingId.HasValue).Select(s => s.RoutingId!.Value))
             .Distinct().ToList();
 
         var routingOpsMap = routingIds.Count > 0

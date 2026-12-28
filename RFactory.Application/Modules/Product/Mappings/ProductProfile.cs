@@ -31,16 +31,21 @@ public class ProductProfile : Profile
 
         CreateMap<Entities.BomDetail, BomDetailDto>();
         CreateMap<BomDetailRequest, Entities.BomDetail>();
+
+        CreateMap<Entities.BomProduct, BomProductDto>();
+        CreateMap<BomProductRequest, Entities.BomProduct>();
         //CreateMap<UpdateBomDetailRequest, Entities.BomDetail>();
 
         CreateMap<Entities.Routing, RoutingDto>()
             .ForMember(dest => dest.IsActive, opt => opt.MapFrom(src => src.IsActive == true));
         CreateMap<RoutingRequest, Entities.Routing>();
-        //CreateMap<UpdateRoutingRequest, Entities.Routing>();
+        CreateMap<UpdateRoutingRequest, Entities.Routing>();
 
         CreateMap<Entities.RoutingOperation, RoutingOperationDto>();
         CreateMap<RoutingOperationRequest, Entities.RoutingOperation>();
-        //CreateMap<UpdateRoutingOperationRequest, Entities.RoutingOperation>();
+
+        CreateMap<Entities.RoutingProduct, RoutingProductDto>();
+        CreateMap<RoutingProductRequest, Entities.RoutingProduct>();
     }
 }
 

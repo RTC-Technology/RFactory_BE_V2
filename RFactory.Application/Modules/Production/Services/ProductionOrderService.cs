@@ -302,7 +302,7 @@ public class ProductionOrderService : IProductionOrderService
     public async Task<List<ProductionOrderOperationDto>> PreviewRoutingOperationsAsync(ulong routingId)
     {
         var routingOps = await _context.RoutingOperations.AsNoTracking()
-            .Where(r => r.RoutingId == (long)routingId && !r.IsDeleted)
+            .Where(r => r.RoutingId == routingId && !r.IsDeleted)
             .OrderBy(r => r.Sequence)
             .ToListAsync();
 
