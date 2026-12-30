@@ -308,12 +308,21 @@ public class ProductionOrderService : IProductionOrderService
 
         if (routingOps.Count == 0) return new List<ProductionOrderOperationDto>();
 
+        var machineIds = routingOps.Where(r => r.MachineId.HasValue).Select(r => r.MachineId!.Value).Distinct().ToList();
+        var machineMap = machineIds.Count > 0
+            ? await _context.Machines.AsNoTracking()
+                .Where(m => machineIds.Contains(m.Id) && !m.IsDeleted)
+                .ToDictionaryAsync(m => m.Id, m => m.MachineName ?? string.Empty)
+            : new Dictionary<ulong, string>();
+
         return routingOps.Select((ro, index) => new ProductionOrderOperationDto
         {
             RoutingOperationId = ro.Id,
             Sequence = ro.Sequence ?? (index + 1),
             OperationCode = ro.RoutingOperationCode ?? $"OP-{(index + 1):D2}",
             OperationName = ro.RoutingOperationName ?? $"Công đoạn {index + 1}",
+            MachineId = ro.MachineId,
+            MachineName = ro.MachineId.HasValue && machineMap.TryGetValue(ro.MachineId.Value, out var mName) && !string.IsNullOrEmpty(mName) ? mName : null,
             Remark = ro.Description,
             Status = 1
         }).ToList();
@@ -427,11 +436,22 @@ public class ProductionOrderService : IProductionOrderService
         // ── Process Operations ──
         if (request.Operations != null && request.Operations.Count > 0)
         {
+            var opMachineIds = request.Operations.Where(o => o.MachineId is > 0).Select(o => o.MachineId!.Value).Distinct().ToList();
+            var opMachineMap = opMachineIds.Count > 0
+                ? await _context.Machines.AsNoTracking()
+                    .Where(m => opMachineIds.Contains(m.Id) && !m.IsDeleted)
+                    .ToDictionaryAsync(m => m.Id, m => m.MachineName ?? string.Empty)
+                : new Dictionary<ulong, string>();
+
             int seq = 1;
             foreach (var o in request.Operations)
             {
                 var op = _mapper.Map<ProductionOrderOperation>(o);
                 op.ProductionOrderId = order.Id;
+                op.MachineId = o.MachineId is > 0 ? o.MachineId : null;
+                op.MachineName = op.MachineId.HasValue && opMachineMap.TryGetValue(op.MachineId.Value, out var mName) && !string.IsNullOrEmpty(mName)
+                    ? mName
+                    : (op.MachineId.HasValue ? o.MachineName : null);
                 if (op.Sequence <= 0) op.Sequence = seq++;
                 op.CreatedBy = currentUser;
                 op.CreatedDate = DateTime.UtcNow;
@@ -452,6 +472,10 @@ public class ProductionOrderService : IProductionOrderService
                     Sequence = ro.Sequence,
                     OperationCode = ro.OperationCode,
                     OperationName = ro.OperationName,
+                    WorkCenterId = ro.WorkCenterId,
+                    WorkCenterName = ro.WorkCenterName,
+                    MachineId = ro.MachineId,
+                    MachineName = ro.MachineName,
                     Status = 1,
                     Remark = ro.Remark,
                     CreatedBy = currentUser,
@@ -608,9 +632,21 @@ public class ProductionOrderService : IProductionOrderService
                 }
             }
 
+            var opMachineIds = request.Operations.Where(o => o.MachineId is > 0).Select(o => o.MachineId!.Value).Distinct().ToList();
+            var opMachineMap = opMachineIds.Count > 0
+                ? await _context.Machines.AsNoTracking()
+                    .Where(m => opMachineIds.Contains(m.Id) && !m.IsDeleted)
+                    .ToDictionaryAsync(m => m.Id, m => m.MachineName ?? string.Empty)
+                : new Dictionary<ulong, string>();
+
             int seq = 1;
             foreach (var io in request.Operations)
             {
+                var resolvedMachineId = io.MachineId is > 0 ? io.MachineId : null;
+                var resolvedMachineName = resolvedMachineId.HasValue && opMachineMap.TryGetValue(resolvedMachineId.Value, out var mName) && !string.IsNullOrEmpty(mName)
+                    ? mName
+                    : (resolvedMachineId.HasValue ? io.MachineName : null);
+
                 if (io.Id.HasValue && io.Id.Value > 0)
                 {
                     var existing = existingOps.FirstOrDefault(x => x.Id == io.Id.Value);
@@ -622,8 +658,8 @@ public class ProductionOrderService : IProductionOrderService
                         existing.OperationName = io.OperationName;
                         existing.WorkCenterId = io.WorkCenterId;
                         existing.WorkCenterName = io.WorkCenterName;
-                        existing.MachineId = io.MachineId;
-                        existing.MachineName = io.MachineName;
+                        existing.MachineId = resolvedMachineId;
+                        existing.MachineName = resolvedMachineName;
                         existing.AssignedEmployeeId = io.AssignedEmployeeId;
                         existing.AssignedEmployeeName = io.AssignedEmployeeName;
                         existing.PlannedStartDate = io.PlannedStartDate;
@@ -638,6 +674,8 @@ public class ProductionOrderService : IProductionOrderService
                 {
                     var newOp = _mapper.Map<ProductionOrderOperation>(io);
                     newOp.ProductionOrderId = order.Id;
+                    newOp.MachineId = resolvedMachineId;
+                    newOp.MachineName = resolvedMachineName;
                     if (newOp.Sequence <= 0) newOp.Sequence = seq++;
                     newOp.CreatedBy = currentUser;
                     newOp.CreatedDate = DateTime.UtcNow;
