@@ -24,8 +24,10 @@ public class RoutingMachineTests
             scope.Repo<Product>(),
             scope.Repo<Bom>(),
             scope.Repo<BomDetail>(),
+            scope.Repo<BomProduct>(),
             scope.Repo<Routing>(),
             scope.Repo<RoutingOperation>(),
+            scope.Repo<RoutingProduct>(),
             scope.Repo<Machine>(),
             scope.UnitOfWork,
             scope.Mapper);
@@ -46,6 +48,8 @@ public class RoutingMachineTests
             {
                 new()
                 {
+                    RoutingCode = "RT-BAD",
+                    RoutingName = "Routing Bad",
                     Version = "v1",
                     IsActive = true,
                     RoutingOperations = new List<RoutingOperationRequest>
@@ -68,6 +72,8 @@ public class RoutingMachineTests
             {
                 new()
                 {
+                    RoutingCode = "RT-01",
+                    RoutingName = "Routing 01",
                     Version = "V1",
                     IsActive = true,
                     RoutingOperations = new List<RoutingOperationRequest>
@@ -128,8 +134,10 @@ public class RoutingMachineTests
             scope.Repo<Product>(),
             scope.Repo<Bom>(),
             scope.Repo<BomDetail>(),
+            scope.Repo<BomProduct>(),
             scope.Repo<Routing>(),
             scope.Repo<RoutingOperation>(),
+            scope.Repo<RoutingProduct>(),
             scope.Repo<Machine>(),
             scope.UnitOfWork,
             scope.Mapper);
@@ -144,6 +152,8 @@ public class RoutingMachineTests
             {
                 new()
                 {
+                    RoutingCode = "RT-02",
+                    RoutingName = "Routing 02",
                     Version = "V1",
                     IsActive = true,
                     RoutingOperations = new List<RoutingOperationRequest>
@@ -202,8 +212,10 @@ public class RoutingMachineTests
             scope.Repo<Product>(),
             scope.Repo<Bom>(),
             scope.Repo<BomDetail>(),
+            scope.Repo<BomProduct>(),
             scope.Repo<Routing>(),
             scope.Repo<RoutingOperation>(),
+            scope.Repo<RoutingProduct>(),
             scope.Repo<Machine>(),
             scope.UnitOfWork,
             scope.Mapper);
@@ -219,6 +231,8 @@ public class RoutingMachineTests
             {
                 new()
                 {
+                    RoutingCode = "RT-DEL",
+                    RoutingName = "Routing Deleted",
                     Version = "V1",
                     IsActive = true,
                     RoutingOperations = new List<RoutingOperationRequest>
@@ -241,6 +255,8 @@ public class RoutingMachineTests
             {
                 new()
                 {
+                    RoutingCode = "RT-EDGE",
+                    RoutingName = "Routing Edge",
                     Version = "V1",
                     IsActive = true,
                     RoutingOperations = new List<RoutingOperationRequest>
@@ -252,7 +268,7 @@ public class RoutingMachineTests
         });
         Assert.True(created.Succeeded);
         var routing = await scope.Context.Routings.AsNoTracking().FirstAsync(r => r.ProductId == (long)created.Data!.Id);
-        var op = await scope.Context.RoutingOperations.AsNoTracking().FirstAsync(o => o.RoutingId == (long)routing.Id);
+        var op = await scope.Context.RoutingOperations.AsNoTracking().FirstAsync(o => o.RoutingId == routing.Id);
         scope.Context.ChangeTracker.Clear();
 
         var upd = await prodSvc.UpdateAsync(created.Data!.Id, new ProductRequest
@@ -267,11 +283,13 @@ public class RoutingMachineTests
                 {
                     Id = routing.Id,
                     ProductId = (long)created.Data!.Id,
+                    RoutingCode = "RT-EDGE",
+                    RoutingName = "Routing Edge",
                     Version = "V1",
                     IsActive = true,
                     RoutingOperations = new List<RoutingOperationRequest>
                     {
-                        new() { Id = op.Id, RoutingId = (long)routing.Id, Sequence = 1, RoutingOperationCode = "OP01", RoutingOperationName = "Tiện", MachineId = null },
+                        new() { Id = op.Id, RoutingId = routing.Id, Sequence = 1, RoutingOperationCode = "OP01", RoutingOperationName = "Tiện", MachineId = null },
                     },
                 },
             },

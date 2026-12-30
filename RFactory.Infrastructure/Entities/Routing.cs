@@ -30,4 +30,10 @@ public partial class Routing
     public string Version { get; set; }
 
     public bool? IsActive { get; set; }
+
+    public string RoutingCode { get; set; }
+
+    public string RoutingName { get; set; }
+
+    public DateTime? DateEffective { get; set; }
 }

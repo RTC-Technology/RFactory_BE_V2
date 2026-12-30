@@ -31,6 +31,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "bom_product",
+         "ObjectType": 0
+      },
+      {
          "Name": "company",
          "ObjectType": 0
       },
@@ -472,6 +476,10 @@
       },
       {
          "Name": "routing_operation",
+         "ObjectType": 0
+      },
+      {
+         "Name": "routing_product",
          "ObjectType": 0
       },
       {

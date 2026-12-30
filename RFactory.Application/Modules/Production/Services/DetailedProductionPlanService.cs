@@ -840,7 +840,7 @@ public class DetailedProductionPlanService : IDetailedProductionPlanService
     private async Task PopulateRoutingOperationsAsync(ulong productionOrderId, ulong routingId, string currentUser)
     {
         var ops = await _context.RoutingOperations.AsNoTracking()
-            .Where(o => o.RoutingId == (long)routingId && !o.IsDeleted)
+            .Where(o => o.RoutingId == routingId && !o.IsDeleted)
             .OrderBy(o => o.Sequence)
             .ToListAsync();
 

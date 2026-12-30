@@ -47,13 +47,21 @@ public interface IBomDetailService
     Task<Result<BomDetailDto>> UpdateAsync(ulong id, BomDetailRequest request, CancellationToken ct = default);
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
+public interface IBomProductService
+{
+    Task<List<BomProductDto>> GetAllAsync(CancellationToken ct = default);
+    Task<BomProductDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+    Task<Result<BomProductDto>> CreateAsync(BomProductRequest request, CancellationToken ct = default);
+    Task<Result<BomProductDto>> UpdateAsync(ulong id, BomProductRequest request, CancellationToken ct = default);
+    Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+}
 
 public interface IRoutingService
 {
     Task<List<RoutingDto>> GetAllAsync(CancellationToken ct = default);
     Task<RoutingDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
-    Task<Result<RoutingDto>> CreateAsync(RoutingRequest request, CancellationToken ct = default);
-    Task<Result<RoutingDto>> UpdateAsync(ulong id, RoutingRequest request, CancellationToken ct = default);
+    Task<Result<RoutingDto>> CreateAsync(UpdateRoutingRequest request, CancellationToken ct = default);
+    Task<Result<RoutingDto>> UpdateAsync(ulong id, UpdateRoutingRequest request, CancellationToken ct = default);
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
 
@@ -66,3 +74,11 @@ public interface IRoutingOperationService
     Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
 }
 
+public interface IRoutingProductService
+{
+    Task<List<RoutingProductDto>> GetAllAsync(CancellationToken ct = default);
+    Task<RoutingProductDto?> GetByIdAsync(ulong id, CancellationToken ct = default);
+    Task<Result<RoutingProductDto>> CreateAsync(RoutingProductRequest request, CancellationToken ct = default);
+    Task<Result<RoutingProductDto>> UpdateAsync(ulong id, RoutingProductRequest request, CancellationToken ct = default);
+    Task<Result> DeleteAsync(ulong id, CancellationToken ct = default);
+}

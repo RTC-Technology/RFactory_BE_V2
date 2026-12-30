@@ -152,6 +152,7 @@ public class UpdateBomRequest
     public int? Status { get; set; }
     public bool IsActive { get; set; } = true;
     public List<BomDetailRequest>? BomDetails { get; set; }
+    public List<BomProductRequest>? BomProducts { get; set; }
 }
 
 // ─── BOM line ────────────────────────────────────────────────────────────────
@@ -185,6 +186,37 @@ public class BomDetailRequest
     public int? FixedScrapQty { get; set; }
 }
 
+public class BomProductDto
+{
+    /// <summary>
+    /// Primary Key
+    /// </summary>
+    public ulong Id { get; set; }
+
+    public DateTime CreatedDate { get; set; }
+
+    public string CreatedBy { get; set; }
+
+    public DateTime? UpdatedDate { get; set; }
+
+    public string UpdatedBy { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public ulong BomId { get; set; }
+
+    public ulong? ProductId { get; set; }
+}
+public class BomProductRequest
+{
+   
+    public ulong Id { get; set; }
+
+    public ulong BomId { get; set; }
+
+    public ulong? ProductId { get; set; }
+}
+
 // ─── Routing (process specification) ────────────────────────────────────────
 
 /// <summary>
@@ -194,18 +226,63 @@ public class BomDetailRequest
 public class RoutingDto
 {
     public ulong Id { get; set; }
+
+    public DateTime CreatedDate { get; set; }
+
+    public string CreatedBy { get; set; }
+
+    public DateTime? UpdatedDate { get; set; }
+
+    public string UpdatedBy { get; set; }
+
+    public bool IsDeleted { get; set; }
+
     public long? ProductId { get; set; }
-    public string Version { get; set; } = string.Empty;
-    public bool IsActive { get; set; }
+
+    public string Version { get; set; }
+
+    public bool? IsActive { get; set; }
+
+    public string RoutingCode { get; set; }
+
+    public string RoutingName { get; set; }
+
+    public DateTime? DateEffective { get; set; }
 }
 
 public class RoutingRequest
 {
     public ulong Id { get; set; }
+
     public long? ProductId { get; set; }
-    public string Version { get; set; } = string.Empty;
-    public bool IsActive { get; set; } = true;
+
+    public string Version { get; set; }
+
+    public bool? IsActive { get; set; }
+
+    public string RoutingCode { get; set; }
+
+    public string RoutingName { get; set; }
+
+    public DateTime? DateEffective { get; set; }
     public List<RoutingOperationRequest>? RoutingOperations { get; set; }
+}
+
+public class UpdateRoutingRequest
+{
+    public long? ProductId { get; set; }
+
+    public string Version { get; set; }
+
+    public bool? IsActive { get; set; }
+
+    public string RoutingCode { get; set; }
+
+    public string RoutingName { get; set; }
+
+    public DateTime? DateEffective { get; set; }
+    public List<RoutingOperationRequest>? RoutingOperations { get; set; }
+    public List<RoutingProductRequest>? RoutingProducts { get; set; }
 }
 
 // ─── Routing operation (công đoạn) ──────────────────────────────────────────
@@ -217,7 +294,7 @@ public class RoutingRequest
 public class RoutingOperationDto
 {
     public ulong Id { get; set; }
-    public long? RoutingId { get; set; }
+    public ulong? RoutingId { get; set; }
     public int? Sequence { get; set; }
     public string RoutingOperationCode { get; set; } = string.Empty;
     public string RoutingOperationName { get; set; } = string.Empty;
@@ -232,7 +309,7 @@ public class RoutingOperationDto
 public class RoutingOperationRequest
 {
     public ulong Id { get; set; }
-    public long? RoutingId { get; set; }
+    public ulong? RoutingId { get; set; }
     public int? Sequence { get; set; }
     public string RoutingOperationCode { get; set; } = string.Empty;
     public string RoutingOperationName { get; set; } = string.Empty;
@@ -240,5 +317,37 @@ public class RoutingOperationRequest
     public bool IsFinishOperation { get; set; }
     public bool IsOutputOperation { get; set; }
     public ulong? MachineId { get; set; }
+}
+
+public  class RoutingProductDto
+{
+    /// <summary>
+    /// Primary Key
+    /// </summary>
+    public ulong Id { get; set; }
+
+    public DateTime CreatedDate { get; set; }
+
+    public string CreatedBy { get; set; }
+
+    public DateTime? UpdatedDate { get; set; }
+
+    public string UpdatedBy { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public ulong? RoutingId { get; set; }
+
+    public ulong? ProductId { get; set; }
+}
+
+public  class RoutingProductRequest
+{
+
+    public ulong Id { get; set; }
+
+    public ulong? RoutingId { get; set; }
+
+    public ulong? ProductId { get; set; }
 }
 
